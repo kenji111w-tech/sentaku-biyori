@@ -1,0 +1,17 @@
+{
+  "name": "キュッポのせんたく日和",
+  "short_name": "せんたく日和",
+  "description": "天気予報を見て 洗濯物を ならべ、夕方5時までに ぜんぶ 乾かす 配置パズル",
+  "lang": "ja",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#CFEBFF",
+  "theme_color": "#CFEBFF",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="ja" data-kyu-theme="bright">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>キュッポのせんたく日和</title>
+<meta name="description" content="朝の天気予報を見て、ベランダの物干しに 洗濯物を ならべ、夕方5時までに ぜんぶ 乾かす 配置パズル。日ざしと かげ、風、にわか雨を 読んで ほそう。">
+<meta name="theme-color" content="#CFEBFF">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="せんたく日和">
+<meta name="kyuppo-game" content="sentaku-biyori">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" sizes="180x180" href="icons/icon-180.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<link rel="stylesheet" href="css/sentaku.css">
+<link rel="stylesheet" href="css/kyu-ui.css">
+</head>
+<body class="sen">
+
+<!-- タイトル -->
+<section class="screen wrap" id="scr-title">
+  <div id="other-games-slot"></div>
+  <div class="hero" id="hero" aria-hidden="true"></div>
+  <h1 class="title-logo"><small>キュッポの</small>せんたく日和</h1>
+  <p class="lead">天気予報を 見て、洗濯物を ならべよう。<br>夕方 5時までに ぜんぶ からっと 乾かせるかな？</p>
+  <div class="ready-actions">
+    <button class="btn primary" id="btn-start"><span class="d-main">はじめる</span><small id="start-sub">★ 0 / 9</small></button>
+    <button class="btn daily" id="btn-daily"><span class="d-main">今日のせんたく</span><small id="daily-sub">みんな 同じ 1日</small></button>
+  </div>
+  <div class="sub-actions">
+    <button class="btn small" id="btn-howto">遊び方</button>
+    <button class="btn small" id="btn-sound" aria-pressed="true">音 オン</button>
+  </div>
+</section>
+
+<!-- 日えらび -->
+<section class="screen wrap" id="scr-select" hidden>
+  <div class="sel-head">
+    <button class="iconbtn" id="btn-sel-back" aria-label="タイトルへ">もどる</button>
+    <h2>日を えらぶ</h2>
+    <div class="sel-stars" id="sel-stars">★ 0</div>
+  </div>
+  <div class="day-list" id="day-list"></div>
+  <p class="sel-note">成功すると つぎの日が あそべる。<br>むだな 取りこみ なしで 成功すると ★3つ。</p>
+</section>
+
+<!-- 天気予報 -->
+<section class="screen wrap" id="scr-forecast" hidden>
+  <div class="sel-head">
+    <button class="iconbtn" id="btn-fc-back" aria-label="もどる">もどる</button>
+    <h2>朝の 天気予報</h2>
+    <div class="sel-stars" id="fc-tag"></div>
+  </div>
+  <div class="tv">
+    <div class="tv-head"><span class="tv-icon" id="fc-icon"></span><div><b id="fc-name"></b><span id="fc-sub"></span></div></div>
+    <div class="fc-rows" id="fc-rows"></div>
+    <div class="fc-shadow">
+      <div class="fc-cap">となりの 建物の かげ（さおの 8マス）</div>
+      <div class="fc-shades" id="fc-shades"></div>
+    </div>
+  </div>
+  <div class="fc-kyu"><img src="img/kyuppo.svg" alt="キュッポ" width="64" height="64"><p class="bubble" id="fc-tip"></p></div>
+  <div class="fc-load"><div class="fc-cap">今日の 洗濯物 <b id="fc-count"></b></div><div class="fc-items" id="fc-items"></div></div>
+  <div class="ready-actions"><button class="btn primary" id="btn-go">ベランダへ</button></div>
+</section>
+
+<!-- ベランダ（ゲーム中） -->
+<section class="screen play" id="scr-play" data-kyuppo-play hidden>
+  <div class="hud">
+    <button class="iconbtn quitbtn" id="btn-quit" aria-label="やめる">✕ やめる</button>
+    <div class="clock" aria-live="off"><span class="clock-ic" id="clock-ic"></span><b id="clock">9:00</b></div>
+    <div class="hud-day" id="hud-day"></div>
+  </div>
+  <div class="timeline" id="timeline" aria-hidden="true">
+    <div class="tl-bar"><div class="tl-fill" id="tl-fill"></div><div class="tl-marks" id="tl-marks"></div></div>
+    <div class="tl-hours"><span>9</span><span>11</span><span>13</span><span>15</span><span>17時</span></div>
+  </div>
+  <div class="notice" id="notice" aria-live="polite"></div>
+  <div class="scene" id="scene" aria-label="ベランダの 物干し。洗濯物を ドラッグで 置けます">
+    <div class="sky" id="sky"></div>
+    <div class="sun" id="sun"></div>
+    <div class="cloud" id="cloud"></div>
+    <div class="bld bld-l"></div><div class="bld bld-r"></div>
+    <div class="zone zone-l" id="zone-l"><span>あさは かげ</span></div>
+    <div class="zone zone-r" id="zone-r"><span>夕方は かげ</span></div>
+    <div class="rowlabel" id="lab-out">そとの さお<small id="lab-wind">風が 当たる</small></div>
+    <div class="rowlabel" id="lab-in">うちの さお</div>
+    <div class="rowlabel" id="lab-pin">ピンチハンガー<small>小物だけ</small></div>
+    <div class="rod" id="rod-out"></div><div class="rod" id="rod-in"></div>
+    <div class="hanger" id="hanger"></div>
+    <div class="cells" id="cells"></div>
+    <div class="floor" id="floor"></div>
+    <div class="drop-hint" id="drop-hint" hidden></div>
+    <div class="items" id="items"></div>
+    <div class="shade shade-l" id="shade-l"></div><div class="shade shade-r" id="shade-r"></div>
+    <div class="windfx" id="windfx"></div>
+    <div class="rainfx" id="rainfx"></div>
+    <div class="kyu" id="kyu"><img src="img/kyuppo.svg" alt="キュッポ"><p class="bubble" id="kyu-bubble" hidden></p></div>
+  </div>
+  <div class="tray">
+    <div class="basket" id="basket" aria-label="かご"><span class="basket-cap" id="basket-cap">かご</span></div>
+    <button class="pintray" id="pintray" type="button" hidden aria-pressed="false"><span class="pin-ic" id="pin-ic"></span><span>せんたく<br>ばさみ</span><b id="pin-n">×0</b></button>
+  </div>
+  <div class="actions">
+    <button class="btn primary" id="btn-run">スタート</button>
+    <button class="btn" id="btn-speed" aria-pressed="false">2倍速</button>
+  </div>
+</section>
+
+<!-- 結果 -->
+<section class="screen wrap" id="scr-result" hidden>
+  <div class="res-score">
+    <div class="modetag" id="res-mode"></div>
+    <div class="res-reason" id="res-reason"></div>
+    <div class="res-stars" id="res-stars" aria-label=""></div>
+    <div class="num" id="res-num">0</div>
+    <div class="grade" id="res-grade"></div>
+    <div class="newbest" id="res-newbest" hidden>自己ベスト更新</div>
+  </div>
+  <div class="res-list" id="res-list"></div>
+  <div class="again">
+    <button class="btn primary" id="btn-retry">もう一回</button>
+    <button class="btn" id="btn-next" hidden>つぎの日へ</button>
+  </div>
+  <div class="sub-actions">
+    <button class="btn small" id="btn-select">日えらび</button>
+    <button class="btn small" id="btn-title">タイトルへ</button>
+  </div>
+</section>
+
+<!-- やめる？ -->
+<div class="modal quit-modal" id="quit-modal" hidden role="dialog" aria-modal="true" aria-labelledby="quit-title">
+  <div class="sheet">
+    <h2 id="quit-title">やめる？</h2>
+    <p>この日の 洗濯は 記録されません。</p>
+    <div class="quit-actions">
+      <button class="btn small" id="quit-yes">はい</button>
+      <button class="btn primary" id="quit-no">つづける</button>
+    </div>
+  </div>
+</div>
+
+<!-- 遊び方 -->
+<div class="modal" id="tut" hidden role="dialog" aria-modal="true" aria-labelledby="tut-title">
+  <div class="sheet">
+    <div class="tut-dots" id="tut-dots"></div>
+    <div class="tut-pic" id="tut-pic" aria-hidden="true"></div>
+    <h2 id="tut-title"></h2>
+    <p id="tut-text"></p>
+    <div class="tut-actions">
+      <button class="btn small" id="tut-skip">とばす</button>
+      <button class="btn primary" id="tut-next">つぎへ</button>
+    </div>
+  </div>
+</div>
+
+<script src="js/art.js"></script>
+<script src="js/sim.js"></script>
+<script src="js/game.js"></script>
+<script src="https://kenji111w-tech.github.io/kit/kyuppo-brand.js" defer></script>
+</body>
+</html>
