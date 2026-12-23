@@ -18,7 +18,7 @@ ok(s.phase === 'end' && s.clock() === '17:00' && s.tick === 1200, '60秒（1200�
 ok(S.clockOf(30) === '13:00' && S.clockOf(7.5) === '10:00', '時計：30秒＝13:00、7.5秒＝10:00');
 
 console.log('[置ける 場所]');
-s = mk('hare', 'a');   // sock sock hanky tee tee parka jeans towel
+s = new S.Sim({ stage: { weather: 'hare', load: ['sock', 'sock', 'hanky', 'tee', 'tee', 'parka', 'jeans', 'towel'], seed: 1 } });
 ok(s.canPlace(6, 'out', 5) && !s.canPlace(6, 'out', 6), 'ジーンズ（3マス）は 5マス目まで（はみ出す所は 置けない）');
 ok(s.place(6, 'out', 0) && !s.canPlace(7, 'out', 2) && s.canPlace(7, 'out', 3), '使う マス数ぶん 空いている 所だけ（重なる所は 置けない）');
 ok(!s.canPlace(3, 'pin', 0) && !s.canPlace(5, 'pin', 2) && !s.canPlace(6, 'pin', 0) && !s.canPlace(7, 'pin', 0), '小物 いがいは ピンチハンガーに 置けない');
@@ -107,6 +107,7 @@ B.allDays().forEach(function (d) {
   ok(r.result.success, d.label + '：成功できる ならべ方が ある（さいごの 1枚 ' + (r.result.finish || 0).toFixed(1) + '秒・★' + r.result.stars + '・' + r.result.score + '点）');
   var again = B.runPlan(d.stage, r.plan);
   ok(again.success === r.result.success && again.score === r.result.score, d.label + '：同じ ならべ方は 同じ結果');
+  if (d.stage.id === 1) { var n1 = B.runPlan(d.stage, B.naivePlan(d.stage)); ok(n1.success, d.label + '：練習の日。かごの 順に 左から つめるだけでも 成功できる（' + n1.dry + '/' + n1.total + '枚）'); }
   if (d.stage.id === 2 || d.stage.id === 3) {
     var nv = B.runPlan(d.stage, B.naivePlan(d.stage));
     ok(!nv.success, d.label + '：何も考えず 左から つめると 失敗（' + nv.dry + '/' + nv.total + '枚）');

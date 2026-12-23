@@ -9,6 +9,7 @@
 }
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; }
+html { touch-action: manipulation; }   /* ダブルタップで 拡大しない */
 body { -webkit-text-size-adjust: 100%; -webkit-tap-highlight-color: transparent; overscroll-behavior: none; }
 html[data-kyu-theme="bright"] body.sen { background: linear-gradient(#DDF1FF, #F4FAFF 60%, #FFF7E0); background-attachment: fixed; color: var(--o-ink); }
 [hidden] { display: none !important; }
@@ -39,6 +40,8 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .btn.daily { min-height: 60px; background: #fff; }
 .btn.daily .d-main { font-size: 19px; }
 .sub-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.sub-actions .wide { grid-column: 1 / -1; }
+.btn.off { opacity: .6; }
 
 /* ---------- 日えらび ---------- */
 .sel-head { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 8px; }
@@ -93,7 +96,10 @@ button { font: inherit; color: inherit; cursor: pointer; }
 /* ---------- ベランダ ---------- */
 .play { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; background: linear-gradient(#E4F3FF, #FFF7E0); touch-action: none; -webkit-user-select: none; user-select: none; overflow: hidden; }
 .play > * { width: 100%; max-width: var(--playw, 520px); flex: none; }
-.hud { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 8px; padding: calc(6px + var(--sat)) 10px 4px; }
+.hud { display: grid; grid-template-columns: auto 1fr auto auto; align-items: center; gap: 8px; padding: calc(6px + var(--sat)) 10px 4px; }
+.iconbtn.sndbtn { min-width: 40px; padding: 0 6px; font-size: 18px; background: #fff; }
+.btn.takeall { background: #FF8A65 !important; animation: sen-pulse .7s ease-in-out infinite alternate; }
+@keyframes sen-pulse { from { filter: brightness(1); } to { filter: brightness(1.12); } }
 .iconbtn.quitbtn { color: #C0392B; border-color: #C0392B; background: #fff; white-space: nowrap; }
 .clock { display: flex; align-items: center; justify-content: center; gap: 6px; }
 .clock b { font-family: var(--kyu-num); font-size: 34px; line-height: 1; font-weight: 800; letter-spacing: .02em; min-width: 3.1em; text-align: left; font-variant-numeric: tabular-nums; }
@@ -148,7 +154,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .drop-hint.bad { border-color: #C0392B; background: rgba(240,120,100,.22); }
 
 /* 洗濯物 */
-.item { position: absolute; touch-action: none; cursor: grab; -webkit-user-select: none; user-select: none; padding: 0; border: 0; background: none; display: block; }
+.item { position: absolute; -webkit-touch-callout: none; touch-action: none; cursor: grab; -webkit-user-select: none; user-select: none; padding: 0; border: 0; background: none; display: block; }
 .item svg { width: 100%; height: 100%; display: block; pointer-events: none; filter: saturate(calc(.55 + .45 * var(--d, 0))) brightness(calc(.8 + .2 * var(--d, 0))); }
 .item .gauge { position: absolute; left: 50%; bottom: -3px; transform: translateX(-50%); width: max(26px, 62%); max-width: 64px; height: 9px; border-radius: 5px; border: 1.5px solid var(--o-ink); background: #fff; overflow: hidden; pointer-events: none; }
 .item .gauge i { display: block; height: 100%; width: calc(100% * var(--d, 0)); background: #4A90D9; }
@@ -239,7 +245,8 @@ button { font: inherit; color: inherit; cursor: pointer; }
   .clock-ic svg { width: 24px; height: 24px; }
   .hud { gap: 4px; padding-left: 6px; padding-right: 6px; }
   .hud-day { font-size: 11px; }
-  .iconbtn.quitbtn { padding: 0 6px; font-size: 13px; }
+  .iconbtn.quitbtn { padding: 0 6px; font-size: 13px; min-width: 0; }
+  .iconbtn.sndbtn { min-width: 34px; }
   .pintray { width: 62px; }
   .notice { font-size: 13.5px; }
 }
@@ -253,9 +260,25 @@ button { font: inherit; color: inherit; cursor: pointer; }
   .modal .sheet { border-radius: 20px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .item svg, .item.pop, .item.fallen::before, .scene.gust .windfx, .scene.raining .rainfx { animation: none !important; }
+  .btn.takeall, .item svg, .item.pop, .item.fallen::before, .scene.gust .windfx, .scene.raining .rainfx { animation: none !important; }
 }
 
 /* かごの 中の 小物は せまいので「からっ！」を ✓ だけに */
 .item.in-basket.done .pct { font-size: 0; padding: 0 4px; }
 .item.in-basket.done .pct::before { content: "✓"; font-size: 12px; line-height: 14px; }
+
+/* 裏返し：裏返せる 物の 目じるし（↻うら）、裏返した 物の「うら」札、裏返した ときの 表示 */
+.item .fliptag { position: absolute; right: 2px; top: 13%; font-size: 10px; font-weight: 800; line-height: 15px; padding: 0 4px; border-radius: 8px; background: #fff; color: #5B2FB8; border: 1.5px solid #7B4BD6; white-space: nowrap; pointer-events: none; }
+.item.flipped .fliptag { background: #7B4BD6; color: #fff; }
+.item.in-basket .fliptag { font-size: 9px; line-height: 13px; padding: 0 3px; right: 0; top: 16%; }
+.item.flipping svg { animation: sen-flip .32s ease-in-out; }
+@keyframes sen-flip { 0% { transform: scaleX(1); } 50% { transform: scaleX(.05); } 100% { transform: scaleX(1); } }
+.item .fx { position: absolute; left: 50%; top: -6px; transform: translate(-50%, -100%); font-size: 12px; font-weight: 900; line-height: 20px; padding: 0 8px; border-radius: 10px; background: #1F9D55; color: #fff; white-space: nowrap; pointer-events: none; z-index: 6; animation: sen-fx 1.5s ease-out both; }
+.item .fx.back { background: #4A5672; }
+@keyframes sen-fx { 0% { opacity: 0; margin-top: 8px; } 15% { opacity: 1; margin-top: 0; } 75% { opacity: 1; } 100% { opacity: 0; margin-top: -8px; } }
+.item.hint { outline: 3px dashed #7B4BD6; outline-offset: 2px; border-radius: 8px; animation: sen-hint .6s ease-in-out infinite alternate; }
+@keyframes sen-hint { from { outline-color: #7B4BD6; } to { outline-color: transparent; } }
+.actions .btn { white-space: nowrap; }
+:root[data-kyu-theme] .actions .btn.takeall { font-size: 19px; letter-spacing: .04em; }
+@media (max-width: 340px) { :root[data-kyu-theme] .actions .btn.primary { font-size: 17px; letter-spacing: .02em; } :root[data-kyu-theme="bright"] .actions .btn { font-size: 16px; padding: 8px 6px; } }
+@media (prefers-reduced-motion: reduce) { .item.flipping svg, .item.hint { animation: none !important; } .item .fx { animation-duration: 1.5s; } }

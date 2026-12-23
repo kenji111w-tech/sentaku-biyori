@@ -27,7 +27,7 @@ srv.daemon_threads = True
 threading.Thread(target=srv.serve_forever, daemon=True).start()
 BASE = 'http://127.0.0.1:%d/index.html' % srv.server_address[1]
 
-SEEN = "try{ if(!sessionStorage.getItem('__seed')){ localStorage.setItem('sentaku-biyori.settings', JSON.stringify({mute:true,tutDone:true})); sessionStorage.setItem('__seed','1'); } }catch(e){}"
+SEEN = "try{ if(!sessionStorage.getItem('__seed')){ localStorage.setItem('sentaku-biyori.settings', JSON.stringify({music:false,sfx:false,tutDone:true})); sessionStorage.setItem('__seed','1'); } }catch(e){}"
 # 日付だけ 固定（時計は ふつうに 進む）
 FIXDATE = "(()=>{const R=Date, t0=new R('%sT10:00:00+09:00').getTime()-R.now(); class D extends R{constructor(...a){ if(a.length) super(...a); else super(R.now()+t0);} static now(){return R.now()+t0;}} window.Date=D;})()" % TODAY
 
@@ -90,7 +90,7 @@ with sync_playwright() as p:
     ok(pg.is_visible('#tut') and screen(pg) == 'title', 'はじめて：はじめる → まず 遊び方')
     n = 0
     while pg.is_visible('#tut') and n < 6: pg.click('#tut-next'); pg.wait_for_timeout(120); n += 1
-    ok(n == 4 and screen(pg) == 'select', '遊び方は 4まい → 日えらびへ', n)
+    ok(n == 5 and screen(pg) == 'select', '遊び方は 5まい → 日えらびへ', n)
     cards = pg.locator('.day-card')
     ok(cards.count() == 3 and not cards.nth(0).is_disabled() and cards.nth(1).is_disabled() and cards.nth(2).is_disabled(), '日えらび：3日。さいしょは 1日目だけ あそべる')
     ok('晴れの日' in cards.nth(0).inner_text() and '8枚' in cards.nth(0).inner_text() and '風の強い日' in cards.nth(1).inner_text() and 'にわか雨の日' in cards.nth(2).inner_text(), '1.晴れの日 8枚／2.風の強い日／3.にわか雨の日', cards.nth(0).inner_text())
@@ -106,37 +106,37 @@ with sync_playwright() as p:
     ok(pg.inner_text('#clock') == '9:00' and simv(pg, 's.t') == 0 and simv(pg, 's.phase') == 'morning', '1.5秒 待っても 9:00 の まま（止まっている）')
     ok(pg.locator('#basket .item').count() == 8 and pg.locator('#items .item').count() == 0, 'かごに 8枚')
     ok(pg.is_hidden('#pintray'), '晴れの日は せんたくばさみ なし')
-    # 1日目：0,1 くつした 2 ハンカチ 3,4 Tシャツ 5 パーカー 6 ジーンズ 7 バスタオル
-    drag_to(pg, 0, 'in', 4)
-    it = item(pg, 0); ok(it['state'] == 'hung' and it['row'] == 'in' and it['c'] == 4, 'ドラッグで くつしたを うちの さお 5マス目へ', it)
-    ok(pg.locator('#items .item[data-id="0"]').count() == 1, '干した 物は 物干しの 中に 出る')
-    drag_to(pg, 6, 'pin', 2)
-    ok(item(pg, 6)['state'] == 'basket', 'ジーンズは ピンチハンガーに 置けない（かごに もどる）', item(pg, 6))
-    drag_to(pg, 3, 'pin', 0)
-    ok(item(pg, 3)['state'] == 'basket', 'Tシャツも ピンチハンガーに 置けない')
-    drag_to(pg, 2, 'pin', 3)
-    it = item(pg, 2); ok(it['state'] == 'hung' and it['row'] == 'pin' and it['c'] == 3, 'ハンカチは ピンチハンガーに 置ける', it)
-    drag_to(pg, 6, 'out', 0)
-    it = item(pg, 6); ok(it['state'] == 'hung' and it['row'] == 'out' and it['c'] == 0, 'ジーンズ（3マス）を そとの さおへ', it)
-    drag_to(pg, 7, 'out', 2)
-    ok(item(pg, 7)['state'] == 'basket', 'ふさがっている マスには 置けない（バスタオル → ジーンズの 上）', item(pg, 7))
-    drag_to(pg, 7, 'out', 5)
-    it = item(pg, 7); ok(it['state'] == 'hung' and it['c'] == 5, 'バスタオルを そとの さお 6〜8マス目へ', it)
+    # 1日目：0 バスタオル 1 ジーンズ 2,3 Tシャツ 4 パーカー 5,6 くつした 7 ハンカチ
+    drag_to(pg, 5, 'in', 4)
+    it = item(pg, 5); ok(it['state'] == 'hung' and it['row'] == 'in' and it['c'] == 4, 'ドラッグで くつしたを うちの さお 5マス目へ', it)
+    ok(pg.locator('#items .item[data-id="5"]').count() == 1, '干した 物は 物干しの 中に 出る')
+    drag_to(pg, 1, 'pin', 2)
+    ok(item(pg, 1)['state'] == 'basket', 'ジーンズは ピンチハンガーに 置けない（かごに もどる）', item(pg, 1))
+    drag_to(pg, 2, 'pin', 0)
+    ok(item(pg, 2)['state'] == 'basket', 'Tシャツも ピンチハンガーに 置けない')
+    drag_to(pg, 7, 'pin', 3)
+    it = item(pg, 7); ok(it['state'] == 'hung' and it['row'] == 'pin' and it['c'] == 3, 'ハンカチは ピンチハンガーに 置ける', it)
+    drag_to(pg, 1, 'out', 0)
+    it = item(pg, 1); ok(it['state'] == 'hung' and it['row'] == 'out' and it['c'] == 0, 'ジーンズ（3マス）を そとの さおへ', it)
+    drag_to(pg, 0, 'out', 2)
+    ok(item(pg, 0)['state'] == 'basket', 'ふさがっている マスには 置けない（バスタオル → ジーンズの 上）', item(pg, 0))
+    drag_to(pg, 0, 'out', 5)
+    it = item(pg, 0); ok(it['state'] == 'hung' and it['c'] == 5, 'バスタオルを そとの さお 6〜8マス目へ', it)
+    drag_to(pg, 2, 'out', 3)
+    it = item(pg, 2); ok(it['state'] == 'hung' and it['c'] == 3, 'Tシャツ（2マス）は ちょうど 2マス 空いた 所に 入る', it)
     drag_to(pg, 3, 'out', 3)
-    it = item(pg, 3); ok(it['state'] == 'hung' and it['c'] == 3, 'Tシャツ（2マス）は ちょうど 2マス 空いた 所に 入る', it)
-    drag_to(pg, 4, 'out', 3)
-    ok(item(pg, 4)['state'] == 'basket' and pg.evaluate("(()=>{const s=__sen.sim();return s.firstFree(4,['out'])})()") is None, 'そとの さおが うまると もう 置けない')
-    ok(pg.locator('.item[data-id="3"].slow').count() == 1, 'くっついている 物に「ぴったり」の しるし')
-    drag_to(pg, 3, 'in', 0)
-    it = item(pg, 3); ok(it['row'] == 'in' and it['c'] == 0, '干した 物を ドラッグで 動かせる', it)
-    drag_to_basket(pg, 3)
-    ok(item(pg, 3)['state'] == 'basket', 'かごへ ドラッグで もどせる')
-    tap(pg, 3); ok(item(pg, 3)['state'] == 'hung' and item(pg, 3)['row'] == 'in', 'かごの 物を タップ → 前の 場所に 干す', item(pg, 3))
-    x, y = center(pg, 6); pg.mouse.dblclick(x, y); pg.wait_for_timeout(450)
-    ok(item(pg, 6)['flipped'] and item(pg, 6)['state'] == 'hung', 'ダブルクリックで ジーンズを 裏返す（取りこまれない）', item(pg, 6))
-    x, y = center(pg, 7); pg.mouse.dblclick(x, y); pg.wait_for_timeout(450)
-    ok(not item(pg, 7)['flipped'], 'バスタオルは 裏返せない')
-    pg.evaluate("__sen.sim().rehang(7)")
+    ok(item(pg, 3)['state'] == 'basket' and pg.evaluate("(()=>{const s=__sen.sim();return s.firstFree(3,['out'])})()") is None, 'そとの さおが うまると もう 置けない')
+    ok(pg.locator('.item[data-id="2"].slow').count() == 1, 'くっついている 物に「ぴったり」の しるし')
+    drag_to(pg, 2, 'in', 0)
+    it = item(pg, 2); ok(it['row'] == 'in' and it['c'] == 0, '干した 物を ドラッグで 動かせる', it)
+    drag_to_basket(pg, 2)
+    ok(item(pg, 2)['state'] == 'basket', 'かごへ ドラッグで もどせる')
+    tap(pg, 2); ok(item(pg, 2)['state'] == 'hung' and item(pg, 2)['row'] == 'in', 'かごの 物を タップ → 前の 場所に 干す', item(pg, 2))
+    x, y = center(pg, 1); pg.mouse.dblclick(x, y); pg.wait_for_timeout(450)
+    ok(item(pg, 1)['flipped'] and item(pg, 1)['state'] == 'hung', 'ダブルクリックで ジーンズを 裏返す（取りこまれない）', item(pg, 1))
+    x, y = center(pg, 0); pg.mouse.dblclick(x, y); pg.wait_for_timeout(450)
+    ok(not item(pg, 0)['flipped'], 'バスタオルは 裏返せない')
+    pg.evaluate("__sen.sim().rehang(0)")
     ok(simv(pg, 's.takeIns') == 0, '朝の 出し入れは 取りこみに 数えない')
     shot(pg, 'morning.png')
     # 画面に はみ出さない
@@ -150,10 +150,10 @@ with sync_playwright() as p:
     ok(lay['u'] >= 38, '360px でも 1マス 38px 以上（さわれる 大きさ）', lay['u'])
 
     print('[スタート・早送り]')
-    pg.evaluate("__sen.sim().takeIn(1)")
+    pg.evaluate("__sen.sim().takeIn(6)")
     pg.click('#btn-run'); pg.wait_for_timeout(200)
     ok(simv(pg, 's.phase') == 'morning' and pg.is_visible('#kyu-bubble'), 'かごに 残っていると 1回目は 知らせるだけ')
-    pg.evaluate("__sen.sim().rehang(1)"); 
+    pg.evaluate("__sen.sim().rehang(6)"); 
     pg.click('#btn-run'); pg.wait_for_timeout(100)
     pg.click('#btn-run') if simv(pg, 's.phase') == 'morning' else None
     t0 = time.time(); a0 = simv(pg, 's.t')
@@ -212,24 +212,24 @@ with sync_playwright() as p:
     print('[乾き方（画面の 中の シミュレーション）]')
     ctx, pg, errs3 = open_page(b)
     pg.evaluate("__sen.startDay(1)")
-    drag_to(pg, 0, 'in', 4); drag_to(pg, 1, 'in', 0); drag_to(pg, 3, 'in', 6)
+    drag_to(pg, 5, 'in', 4); drag_to(pg, 6, 'in', 0); drag_to(pg, 2, 'in', 6)
     pg.evaluate("(()=>{const s=__sen.sim(); s.start(); __sen.fast(1);})()")
-    ok(abs(item(pg, 0)['dry'] - 4.5) < 1e-6, '日なたの くつした：1秒で 4.5%', item(pg, 0)['dry'])
-    ok(abs(item(pg, 1)['dry'] - 1.5) < 1e-6, 'かげの くつした（朝の 左はし）：1秒で 1.5%（おそい）', item(pg, 1)['dry'])
-    ok(pg.inner_text('.item[data-id="0"] .pct') == '4%', '乾きを % で 表示', pg.inner_text('.item[data-id="0"] .pct'))
+    ok(abs(item(pg, 5)['dry'] - 4.5) < 1e-6, '日なたの くつした：1秒で 4.5%', item(pg, 5)['dry'])
+    ok(abs(item(pg, 6)['dry'] - 1.5) < 1e-6, 'かげの くつした（朝の 左はし）：1秒で 1.5%（おそい）', item(pg, 6)['dry'])
+    ok(pg.inner_text('.item[data-id="5"] .pct') == '4%', '乾きを % で 表示', pg.inner_text('.item[data-id="5"] .pct'))
     pg.evaluate("__sen.speed(1)")
-    d0 = item(pg, 3)['dry']; tap(pg, 3, 100)
-    ok(item(pg, 3)['state'] == 'basket', 'かわかし中：タップで 取りこむ')
-    d1 = item(pg, 3)['dry']; pg.evaluate("__sen.fast(5)")
-    ok(item(pg, 3)['dry'] == d1 and d1 >= d0, '取りこんだ 物は 乾きが 変わらない', (d0, d1, item(pg, 3)['dry']))
-    tap(pg, 3, 100)
-    ok(item(pg, 3)['state'] == 'hung' and item(pg, 3)['c'] == 6, 'かごを タップ → 前の 場所に 干し直す')
-    pg.evaluate("__sen.fast(2)"); ok(item(pg, 3)['dry'] > d1, '干し直すと また 乾く')
+    d0 = item(pg, 2)['dry']; tap(pg, 2, 100)
+    ok(item(pg, 2)['state'] == 'basket', 'かわかし中：タップで 取りこむ')
+    d1 = item(pg, 2)['dry']; pg.evaluate("__sen.fast(5)")
+    ok(item(pg, 2)['dry'] == d1 and d1 >= d0, '取りこんだ 物は 乾きが 変わらない', (d0, d1, item(pg, 2)['dry']))
+    tap(pg, 2, 100)
+    ok(item(pg, 2)['state'] == 'hung' and item(pg, 2)['c'] == 6, 'かごを タップ → 前の 場所に 干し直す')
+    pg.evaluate("__sen.fast(2)"); ok(item(pg, 2)['dry'] > d1, '干し直すと また 乾く')
     pg.evaluate("__sen.fast(60)"); pg.wait_for_selector('#scr-result:not([hidden])', timeout=5000)
     ok('生乾き' in pg.inner_text('#res-reason') and pg.locator('.res-item.ng').count() >= 1 and pg.is_hidden('#btn-next'), '1つでも 100% 未満 → 失敗画面「生乾き…」', pg.inner_text('#res-reason'))
     shot(pg, 'result_fail.png')
     pg.click('#btn-retry'); pg.wait_for_timeout(300)
-    ok(screen(pg) == 'play' and pg.inner_text('#clock') == '9:00' and item(pg, 0)['state'] == 'hung' and item(pg, 0)['c'] == 4 and item(pg, 0)['dry'] == 0, 'もう一回：朝 9:00 から（前の ならべ方の まま・乾きは 0%）', item(pg, 0))
+    ok(screen(pg) == 'play' and pg.inner_text('#clock') == '9:00' and item(pg, 5)['state'] == 'hung' and item(pg, 5)['c'] == 4 and item(pg, 5)['dry'] == 0, 'もう一回：朝 9:00 から（前の ならべ方の まま・乾きは 0%）', item(pg, 5))
     pg.click('#btn-quit'); pg.wait_for_timeout(150)
     ok(pg.is_visible('#quit-modal'), '✕ やめる → たしかめ')
     pg.click('#quit-yes'); pg.wait_for_timeout(200)
@@ -331,16 +331,18 @@ with sync_playwright() as p:
     ctx.close()
 
     print('[いろいろな 画面の 大きさ]')
-    for (w, h) in ((360, 780), (320, 568), (390, 844), (768, 1024), (1280, 800)):
+    for (w, h) in ((320, 568), (360, 780), (390, 844), (414, 896), (768, 1024), (1280, 800)):
         ctx, pg, e4 = open_page(b, w=w, h=h, mobile=w < 700)
         bad = []
-        for (name, js) in (('title', ''), ('select', "document.getElementById('btn-start').click()"), ('forecast', "__sen.forecast(3)"), ('play', "__sen.startDay(2)")):
+        for (name, js) in (('title', ''), ('select', "document.getElementById('btn-start').click()"), ('forecast', "__sen.forecast(3)"), ('play', "__sen.startDay(2)"), ('rain', "(()=>{__sen.startDay(3); const s=__sen.sim(); for(let i=0;i<s.items.length;i++) s.rehang(i); s.start(); __sen.fast(24);})()"), ('result', "__sen.fast(60)")):
             if js: pg.evaluate(js); pg.wait_for_timeout(250)
             r = pg.evaluate('''() => { const out=[]; if (document.documentElement.scrollWidth > innerWidth + 0.5) out.push('横スクロール');
               document.querySelectorAll('.screen:not([hidden]) button, .screen:not([hidden]) h1, .screen:not([hidden]) h2, .screen:not([hidden]) .item, .screen:not([hidden]) .rod').forEach(e => { const q=e.getBoundingClientRect(); if(!q.width) return; if (q.left < -1 || q.right > innerWidth + 1) out.push((e.id||e.className)+' はみ出し'); });
               return out; }''')
-            if name == 'play':
-                r += pg.evaluate('''() => { const out=[], b=document.getElementById('btn-run').getBoundingClientRect(), s=document.getElementById('scene').getBoundingClientRect(), k=document.getElementById('basket').getBoundingClientRect();
+            if name == 'result': pg.wait_for_selector('#scr-result:not([hidden])', timeout=5000)
+            if name == 'rain' and not pg.is_visible('#btn-takeall'): r.append('ぜんぶ 取りこむ ボタンが 見えない')
+            if name in ('play', 'rain'):
+                r += pg.evaluate('''() => { const out=[], b=document.querySelector('.actions .btn.primary:not([hidden])').getBoundingClientRect(), s=document.getElementById('scene').getBoundingClientRect(), k=document.getElementById('basket').getBoundingClientRect();
                   if (b.bottom > innerHeight + 0.5) out.push('スタートが 画面の 下に はみ出す ' + b.bottom); if (s.top < 0) out.push('物干しが 上に はみ出す');
                   document.querySelectorAll('#basket .item').forEach(e => { const q=e.getBoundingClientRect(); if (q.right > k.right + 1 || q.bottom > k.bottom + 1) out.push('かごから はみ出す'); });
                   return out; }''')
@@ -348,14 +350,14 @@ with sync_playwright() as p:
             if (w, h) in ((320, 568), (768, 1024)) and name == 'play': shot(pg, 'play_%dx%d.png' % (w, h))
             if (w, h) == (1280, 800) and name == 'title': shot(pg, 'title_pc.png')
             if (w, h) == (360, 780) and name == 'select': shot(pg, 'select.png')
-        ok(not bad and not e4, '%dx%d：タイトル・日えらび・天気予報・ベランダが はみ出さない' % (w, h), bad or e4)
+        ok(not bad and not e4, '%dx%d：タイトル・日えらび・天気予報・ベランダ・雨の 前・結果が はみ出さない' % (w, h), bad or e4)
         ctx.close()
 
     print('[キットが 読めないとき]')
     ctx, pg, e5 = open_page(b, kit='off')
     pg.click('#btn-start'); pg.wait_for_timeout(150); pg.locator('.day-card').nth(0).click(); pg.wait_for_timeout(150); pg.click('#btn-go'); pg.wait_for_timeout(200)
-    drag_to(pg, 0, 'pin', 0)
-    pg.evaluate("(()=>{const s=__sen.sim(); for(let i=1;i<s.items.length;i++) s.rehang(i); s.start(); __sen.fast(60);})()"); pg.wait_for_selector('#scr-result:not([hidden])', timeout=5000)
+    drag_to(pg, 5, 'pin', 0)
+    pg.evaluate("(()=>{const s=__sen.sim(); for(let i=0;i<s.items.length;i++) if(i!==5) s.rehang(i); s.start(); __sen.fast(60);})()"); pg.wait_for_selector('#scr-result:not([hidden])', timeout=5000)
     ok(screen(pg) == 'result' and not e5, 'キットなしでも さいごまで 遊べる・エラー 0', e5)
     ctx.close()
     b.close()

@@ -29,14 +29,14 @@
   };
   /* 洗濯物の くみあわせ（3日分） */
   var LOADS = {
-    a: ['sock', 'sock', 'hanky', 'tee', 'tee', 'parka', 'jeans', 'towel'],
+    a: ['towel', 'jeans', 'tee', 'tee', 'parka', 'sock', 'sock', 'hanky'],   // 1日目は 大きい物から（かごの 順に 左から つめても 間に合う）
     b: ['sock', 'sock', 'hanky', 'hanky', 'tee', 'tee', 'parka', 'parka', 'jeans', 'towel'],
     c: ['sock', 'sock', 'sock', 'hanky', 'tee', 'tee', 'tee', 'parka', 'jeans', 'towel']
   };
   var STAGES = [
     { id: 1, weather: 'hare', load: 'a', seed: 11, tip: 'まずは れんしゅう。間を あけて ほそう' },
     { id: 2, weather: 'kaze', load: 'b', seed: 22, tip: 'つよい風！ 大きい物は せんたくばさみで とめよう' },
-    { id: 3, weather: 'ame',  load: 'c', seed: 33, tip: '13時から 雨。ふる前に タップで 取りこもう' }
+    { id: 3, weather: 'ame',  load: 'c', seed: 33, tip: '13時から 雨。ふる前に 取りこもう' }
   ];
   /* 今日のせんたく：ステージと ちがう くみあわせ 5通りを 日付で 回す（自動生成は しない） */
   var DAILY = [['hare', 'b'], ['kaze', 'c'], ['ame', 'a'], ['hare', 'c'], ['kaze', 'a']];

@@ -30,8 +30,9 @@
     <button class="btn daily" id="btn-daily"><span class="d-main">今日のせんたく</span><small id="daily-sub">みんな 同じ 1日</small></button>
   </div>
   <div class="sub-actions">
-    <button class="btn small" id="btn-howto">遊び方</button>
-    <button class="btn small" id="btn-sound" aria-pressed="true">音 オン</button>
+    <button class="btn small wide" id="btn-howto">遊び方</button>
+    <button class="btn small" id="btn-music" aria-pressed="true" data-sfx="none">音楽 オン</button>
+    <button class="btn small" id="btn-sfx" aria-pressed="true" data-sfx="none">効果音 オン</button>
   </div>
 </section>
 
@@ -72,6 +73,7 @@
     <button class="iconbtn quitbtn" id="btn-quit" aria-label="やめる">✕ やめる</button>
     <div class="clock" aria-live="off"><span class="clock-ic" id="clock-ic"></span><b id="clock">9:00</b></div>
     <div class="hud-day" id="hud-day"></div>
+    <button class="iconbtn sndbtn" id="btn-snd" aria-label="音の 設定">♪</button>
   </div>
   <div class="timeline" id="timeline" aria-hidden="true">
     <div class="tl-bar"><div class="tl-fill" id="tl-fill"></div><div class="tl-marks" id="tl-marks"></div></div>
@@ -101,11 +103,12 @@
   </div>
   <div class="tray">
     <div class="basket" id="basket" aria-label="かご"><span class="basket-cap" id="basket-cap">かご</span></div>
-    <button class="pintray" id="pintray" type="button" hidden aria-pressed="false"><span class="pin-ic" id="pin-ic"></span><span>せんたく<br>ばさみ</span><b id="pin-n">×0</b></button>
+    <button class="pintray" id="pintray" type="button" hidden aria-pressed="false" data-sfx="none"><span class="pin-ic" id="pin-ic"></span><span>せんたく<br>ばさみ</span><b id="pin-n">×0</b></button>
   </div>
   <div class="actions">
-    <button class="btn primary" id="btn-run">スタート</button>
-    <button class="btn" id="btn-speed" aria-pressed="false">2倍速</button>
+    <button class="btn primary" id="btn-run" data-sfx="none">スタート</button>
+    <button class="btn primary takeall" id="btn-takeall" data-sfx="none" hidden>ぜんぶ 取りこむ</button>
+    <button class="btn" id="btn-speed" aria-pressed="false" data-sfx="none">2倍速</button>
   </div>
 </section>
 
@@ -142,6 +145,18 @@
   </div>
 </div>
 
+<!-- 音の 設定 -->
+<div class="modal quit-modal" id="snd-modal" hidden role="dialog" aria-modal="true" aria-labelledby="snd-title">
+  <div class="sheet">
+    <h2 id="snd-title">音の 設定</h2>
+    <div class="quit-actions">
+      <button class="btn small" id="snd-music" aria-pressed="true" data-sfx="none">音楽 オン</button>
+      <button class="btn small" id="snd-sfx" aria-pressed="true" data-sfx="none">効果音 オン</button>
+    </div>
+    <button class="btn primary" id="snd-close">とじる</button>
+  </div>
+</div>
+
 <!-- 遊び方 -->
 <div class="modal" id="tut" hidden role="dialog" aria-modal="true" aria-labelledby="tut-title">
   <div class="sheet">
@@ -156,6 +171,7 @@
   </div>
 </div>
 
+<script src="js/sound.js"></script>
 <script src="js/art.js"></script>
 <script src="js/sim.js"></script>
 <script src="js/game.js"></script>

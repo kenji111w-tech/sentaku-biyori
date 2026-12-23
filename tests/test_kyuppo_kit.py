@@ -13,7 +13,7 @@ SERVE_UP = 0                      # このリポジトリを そのまま サー
 PAGE = 'index.html'
 SIZES = [(390, 844), (360, 780), (1280, 800)]
 SLOT_SEL = '#other-games-slot'
-SEEN_JS = "localStorage.setItem('sentaku-biyori.settings', JSON.stringify({mute:true,tutDone:true}))"
+SEEN_JS = "localStorage.setItem('sentaku-biyori.settings', JSON.stringify({music:false,sfx:false,tutDone:true}))"
 PRE = None
 SHOT = 'sentaku-biyori'
 PLAYING_JS = "__sen.screen()==='play' && !document.getElementById('scr-play').hidden"

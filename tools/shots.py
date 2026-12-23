@@ -12,7 +12,7 @@ srv = socketserver.ThreadingTCPServer(('127.0.0.1', 0), functools.partial(Q, dir
 srv.daemon_threads = True
 threading.Thread(target=srv.serve_forever, daemon=True).start()
 BASE = 'http://127.0.0.1:%d/index.html' % srv.server_address[1]
-SEEN = "try{localStorage.setItem('sentaku-biyori.settings', JSON.stringify({mute:true,tutDone:true}));localStorage.setItem('sentaku-biyori.save', JSON.stringify({v:1,stages:{1:{stars:3,score:1900},2:{stars:2,score:1700}}}))}catch(e){}"
+SEEN = "try{localStorage.setItem('sentaku-biyori.settings', JSON.stringify({music:false,sfx:false,tutDone:true}));localStorage.setItem('sentaku-biyori.save', JSON.stringify({v:1,stages:{1:{stars:3,score:1900},2:{stars:2,score:1700}}}))}catch(e){}"
 import json, subprocess
 PLAN2 = json.dumps(json.loads(subprocess.check_output(['node', str(REPO / 'tools' / 'plan.js')], text=True))['2'])   # 2日目の お手本（ソルバーの 答え）
 # 落ちた 物は 1.5秒後に ひろいながら t 秒まで 進める

@@ -11,7 +11,14 @@
     get: function (k, d) { try { var v = localStorage.getItem('sentaku-biyori.' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
     set: function (k, v) { try { localStorage.setItem('sentaku-biyori.' + k, JSON.stringify(v)); } catch (e) {} }
   };
-  var settings = Object.assign({ mute: false, tutDone: false }, store.get('settings', {}));
+  /* 設定：music＝音楽、sfx＝効果音（別々に オン／オフ）。前の 版の mute（音 オフ）は 両方 オフとして 引きつぐ */
+  var settings = (function () {
+    var raw = store.get('settings', {}), o = Object.assign({ tutDone: false }, raw && typeof raw === 'object' ? raw : {});
+    if (typeof o.sfx !== 'boolean') o.sfx = !o.mute;
+    if (typeof o.music !== 'boolean') o.music = !o.mute;
+    o.mute = !o.sfx;
+    return o;
+  })();
   function saveSettings() { store.set('settings', settings); }
   function save() { var s = store.get('save', null); s = s && typeof s === 'object' ? s : {}; s.v = 1; s.stages = s.stages || {}; return s; }
   function stageRec(n) { var r = save().stages[n]; return r || { stars: 0, score: 0 }; }
@@ -19,28 +26,27 @@
   function unlocked(n) { return n === 1 || stageRec(n - 1).stars >= 2 || stageRec(n).stars > 0; }
   function dailyRec() { var d = save().daily; return d && d.date === S.dateKey() ? d : null; }
 
-  /* ---------- 音（その場で 作る 小さな 効果音） ---------- */
-  var actx = null;
-  function beep(f, f2, dur, vol, delay, type) {
-    if (settings.mute) return;
-    try {
-      if (!actx) { var AC = window.AudioContext || window.webkitAudioContext; if (!AC) return; actx = new AC(); }
-      if (actx.state !== 'running') { actx.resume(); if (actx.state !== 'running') return; }
-      var t0 = actx.currentTime + (delay || 0), o = actx.createOscillator(), g = actx.createGain();
-      o.type = type || 'sine'; o.frequency.setValueAtTime(f, t0); if (f2) o.frequency.exponentialRampToValueAtTime(f2, t0 + dur);
-      g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(vol || 0.2, t0 + 0.012); g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
-      o.connect(g); g.connect(actx.destination); o.start(t0); o.stop(t0 + dur + 0.02);
-    } catch (e) {}
+  /* ---------- 音（js/sound.js。読めなくても 動く） ---------- */
+  var SO = window.SentakuSound || { music: function () {}, jingle: function () {}, sfx: function () {}, setMusic: function () {}, setSfx: function () {}, setRate: function () {} };
+  function sfx(n) { try { SO.sfx(n); } catch (e) {} }
+  function applySound() {
+    SO.setMusic(settings.music); SO.setSfx(settings.sfx);
+    [['btn-music', 'music', '音楽'], ['btn-sfx', 'sfx', '効果音'], ['snd-music', 'music', '音楽'], ['snd-sfx', 'sfx', '効果音']].forEach(function (b) {
+      var e = $(b[0]); if (!e) return;
+      e.textContent = b[2] + (settings[b[1]] ? ' オン' : ' オフ'); e.setAttribute('aria-pressed', String(settings[b[1]])); e.classList.toggle('off', !settings[b[1]]);
+    });
   }
-  var SND = {
-    hang: function () { beep(520, 700, 0.07, 0.15); }, take: function () { beep(600, 380, 0.08, 0.15); },
-    bad: function () { beep(200, 150, 0.12, 0.15, 0, 'triangle'); }, dry: function () { beep(880, 1320, 0.12, 0.16); beep(1320, 1760, 0.12, 0.12, 0.09); },
-    fall: function () { beep(500, 120, 0.25, 0.2, 0, 'triangle'); }, rain: function () { beep(300, 200, 0.3, 0.12, 0, 'triangle'); },
-    warn: function () { beep(900, 900, 0.09, 0.2); beep(900, 900, 0.09, 0.2, 0.16); },
-    win: function () { [523, 659, 784, 1047].forEach(function (f, i) { beep(f, f, 0.16, 0.2, i * 0.11); }); },
-    lose: function () { beep(392, 330, 0.25, 0.16); beep(330, 262, 0.35, 0.16, 0.24); }
-  };
-  function applyMute() { $('btn-sound').textContent = settings.mute ? '音 オフ' : '音 オン'; $('btn-sound').setAttribute('aria-pressed', String(!settings.mute)); }
+  function toggleSound(key) { settings[key] = !settings[key]; settings.mute = !settings.sfx; saveSettings(); applySound(); if (key === 'sfx' && settings.sfx) sfx('click'); }
+  /* 場面ごとの 曲：タイトル・日えらび・天気予報・朝＝morning／かわかし中＝dry／雨が 近い〜雨の 間＝rain／結果＝ジングルの あと morning */
+  var RAIN_LEAD = 10;   // 雨の 何秒前（ゲームの 秒）から「雨の 知らせ」に するか
+  function rainAlert() { if (!sim || sim.phase !== 'run') return false; var r = sim.rainIn(); return sim.raining() || (r !== null && r <= RAIN_LEAD); }
+  function updateMusic() {
+    var m = 'morning';
+    if (cur === 'play' && sim && sim.phase !== 'morning') m = sim.phase === 'end' ? null : rainAlert() ? 'rain' : 'dry';
+    if (cur === 'result' && !resultMusic) m = null;
+    try { SO.setRate(speed === 2 ? 1.12 : 1); if (m) SO.music(m); } catch (e) {}
+  }
+  var resultMusic = true;
 
   /* ---------- 画面 ---------- */
   var scr = { title: $('scr-title'), select: $('scr-select'), forecast: $('scr-forecast'), play: $('scr-play'), result: $('scr-result') };
@@ -52,6 +58,7 @@
     try { if (K.setPlaying) K.setPlaying(name === 'play'); } catch (e) {}
     if (name === 'play') { fit(); render(true); }
     if (name === 'title') refreshTitle();
+    updateMusic();
     if (name === 'select') renderSelect();
     window.scrollTo(0, 0);
   }
@@ -63,7 +70,7 @@
     $('start-sub').textContent = '★ ' + totalStars() + ' / ' + S.STAGES.length * 3;
     var d = dailyRec(), def = S.dailyDef();
     $('daily-sub').textContent = d ? '今日の記録 ' + '★'.repeat(d.stars) + (d.stars ? ' ' : '') + d.score + '点' : S.WEATHERS[def.weather].name + '・みんな 同じ 1日';
-    applyMute();
+    applySound();
   }
   function drawHero() {
     var h = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 240" preserveAspectRatio="xMidYMid slice">' +
@@ -141,7 +148,7 @@
       var e = document.createElement('div'); e.className = 'item'; e.dataset.id = it.id; e.dataset.type = it.type;
       e.setAttribute('role', 'button'); e.setAttribute('aria-label', S.TYPES[it.type].name);
       it.variant = cnt[it.type] = (cnt[it.type] || 0) + 1;
-      e.innerHTML = A.item(it.type, it.variant, false) + '<span class="tack t1">' + A.PIN + '</span><span class="tack t2">' + A.PIN + '</span><span class="gauge"><i></i></span><span class="pct">0%</span>';
+      e.innerHTML = A.item(it.type, it.variant, false) + '<span class="tack t1">' + A.PIN + '</span><span class="tack t2">' + A.PIN + '</span><span class="gauge"><i></i></span><span class="pct">0%</span>' + (it.canFlip ? '<span class="fliptag">↻うら</span>' : '');
       e._flip = false;
       return e;
     });
@@ -209,7 +216,11 @@
       it = sim.items[i]; e = els[i];
       if (drag && drag.id === i && drag.moving) continue;
       var sz = sizeOf(it), st = it.state, key = st + ':' + it.row + ':' + it.c + ':' + u;
-      if (e._flip !== it.flipped) { e._flip = it.flipped; e.querySelector('svg').outerHTML = A.item(it.type, it.variant, it.flipped); }
+      if (e._flip !== it.flipped) {
+        e._flip = it.flipped; e.querySelector('svg').outerHTML = A.item(it.type, it.variant, it.flipped);
+        e.classList.toggle('flipped', it.flipped); e.querySelector('.fliptag').textContent = it.flipped ? 'うら' : '↻うら';
+        e.setAttribute('aria-label', S.TYPES[it.type].name + (it.flipped ? '（うら）' : ''));
+      }
       if (e._key !== key || force) {
         e._key = key;
         e.classList.remove('dragging', 'in-basket', 'fallen', 'row-out', 'row-in', 'row-pin');
@@ -264,6 +275,9 @@
     $('basket-cap').textContent = 'かご' + (sim.items.length - hung - fallen ? '（' + (sim.items.length - hung - fallen) + '枚）' : '');
     $('pin-n').textContent = '×' + sim.pinsLeft;
     $('pintray').setAttribute('aria-pressed', String(pinMode));
+    var ta = $('btn-takeall'), showTa = rainAlert() && sim.items.some(function (q) { return q.state === 'hung'; });
+    if (ta.hidden === showTa) ta.hidden = !showTa;
+    $('btn-run').hidden = showTa;
     var br = $('btn-run');
     br.disabled = sim.phase !== 'morning';
     br.textContent = sim.phase === 'morning' ? 'スタート' : sim.phase === 'run' ? 'かわかし中…' : '17時！';
@@ -271,15 +285,16 @@
   }
 
   function onSim(name, a) {
+    if (name === 'start') pinMode = false;
     if (name === 'start') lastLayout = { key: day.weather + day.load, items: sim.items.map(function (q) { return q.state === 'hung' ? { row: q.row, c: q.c, flipped: q.flipped, pinned: q.pinned } : null; }) };   // もう一回の ときに 同じ ならべ方から
-    else if (name === 'dry') { SND.dry(); if (!a || !els[a.id]) return; var e = els[a.id]; e.classList.remove('pop'); void e.offsetWidth; e.classList.add('pop'); }
-    else if (name === 'fall') { SND.fall(); $('kyu-bubble').hidden = true; }
-    else if (name === 'gust') { var sc = $('scene'); sc.classList.add('gust'); clearTimeout(gustTimer); gustTimer = setTimeout(function () { sc.classList.remove('gust'); }, 1100 / speed); }
-    else if (name === 'rainSoon') { SND.warn(); say('にゃっ！ もうすぐ 雨だよ。取りこんで！', 3200); }
-    else if (name === 'rainStart') { SND.rain(); }
-    else if (name === 'rainEnd') { say('雨が やんだよ。干し直そう！', 3000); }
-    else if (name === 'wet') { say(S.TYPES[a.type].name + 'が ぬれちゃった…', 2200); }
-    else if (name === 'end') { endTimer = setTimeout(function () { showResult(a); }, 1100); }
+    else if (name === 'dry') { sfx('dry'); if (!a || !els[a.id]) return; var e = els[a.id]; e.classList.remove('pop'); void e.offsetWidth; e.classList.add('pop'); }
+    else if (name === 'fall') { sfx('fall'); $('kyu-bubble').hidden = true; }
+    else if (name === 'gust') { sfx('gust'); var sc = $('scene'); sc.classList.add('gust'); clearTimeout(gustTimer); gustTimer = setTimeout(function () { sc.classList.remove('gust'); }, 1100 / speed); }
+    else if (name === 'rainSoon') { sfx('rainSoon'); say('にゃっ！ もうすぐ 雨だよ。取りこんで！', 3200); }
+    else if (name === 'rainStart') { sfx('rainStart'); }
+    else if (name === 'rainEnd') { sfx('rainEnd'); say('雨が やんだよ。干し直そう！', 3000); }
+    else if (name === 'wet') { sfx('wet'); say(S.TYPES[a.type].name + 'が ぬれちゃった…', 2200); }
+    else if (name === 'end') { sfx('end'); endTimer = setTimeout(function () { showResult(a); }, 1100); }
   }
 
   /* ---------- 操作（ドラッグ・タップ・ダブルタップ） ---------- */
@@ -302,6 +317,7 @@
     var e = ev.target.closest && ev.target.closest('.item'); if (!e) return;
     if (ev.button !== undefined && ev.button > 0) return;
     var id = +e.dataset.id, r = e.getBoundingClientRect();
+    lastPointer = ev.pointerType || 'mouse';
     drag = { id: id, el: e, pid: ev.pointerId, x0: ev.clientX, y0: ev.clientY, rx: (ev.clientX - r.left) / r.width, ry: (ev.clientY - r.top) / r.height, moving: false, tgt: null };
     ev.preventDefault();
   }
@@ -310,7 +326,7 @@
     var it = sim.items[drag.id], e = drag.el;
     if (!drag.moving) {
       if (Math.hypot(ev.clientX - drag.x0, ev.clientY - drag.y0) < 8) return;
-      drag.moving = true; flushTap();
+      drag.moving = true; flushTap(); sfx('pick');
       var sz = sizeOf(it);
       e.classList.remove('in-basket', 'fallen'); e.classList.add('dragging');
       e.style.width = sz[0] + 'px'; e.style.height = sz[1] + 'px';
@@ -334,9 +350,9 @@
     if (d.moving) {
       d.el.classList.remove('dragging');
       if (ev.type === 'pointercancel') { render(true); return; }
-      if (d.tgt && d.tgt.ok) { sim.place(d.id, d.tgt.row, d.tgt.c); SND.hang(); }
-      else if (d.tgt) { SND.bad(); say(d.tgt.row === 'pin' && !it.small ? 'ピンチハンガーは 小物だけだよ' : 'そこは 空いていないよ', 2000); }
-      else if (overBasket(ev.clientY) && it.state !== 'basket') { sim.takeIn(d.id); SND.take(); }
+      if (d.tgt && d.tgt.ok) { sim.place(d.id, d.tgt.row, d.tgt.c); sfx('hang'); render(true); flipTip(d.id); }
+      else if (d.tgt) { sfx('bad'); say(d.tgt.row === 'pin' && !it.small ? 'ピンチハンガーは 小物だけだよ' : 'そこは 空いていないよ', 2000); }
+      else if (overBasket(ev.clientY) && it.state !== 'basket') { sim.takeIn(d.id); sfx('take'); }
       render(true);
       return;
     }
@@ -345,7 +361,7 @@
     var now = performance.now();
     if (lastTap.id === d.id && now - lastTap.at < 340) {   // ダブルタップ：裏返す
       clearTimeout(tapTimer); tapWait = -1; lastTap.id = -1;
-      if (it.canFlip) { sim.flip(d.id); SND.hang(); say(it.flipped ? '裏返した！ 早く 乾くよ' : 'おもてに もどした', 1800); render(true); }
+      if (it.canFlip) { doFlip(d.id); }
       else tap(d.id);
       return;
     }
@@ -354,17 +370,39 @@
     if (it.canFlip && !pinMode) { tapWait = d.id; tapTimer = setTimeout(flushTap, 300); }   // 裏返せる 物だけ、ダブルタップか どうか 少し 待つ
     else tap(d.id);
   }
+  /* 裏返す：音・くるっと 回る・「はやく かわく ↑」の 小さな 表示 */
+  function doFlip(id) {
+    var it = sim.items[id]; if (!sim.flip(id)) return false;
+    sfx(it.flipped ? 'flip' : 'flipBack');
+    render(true);
+    var e = els[id], old = e.querySelector('.fx'); if (old) old.remove();
+    var fx = document.createElement('span'); fx.className = 'fx' + (it.flipped ? '' : ' back'); fx.textContent = it.flipped ? 'はやく かわく ↑' : 'もとの はやさ';
+    e.appendChild(fx); setTimeout(function () { if (fx.parentNode) fx.remove(); }, 1500);
+    e.classList.remove('flipping'); void e.offsetWidth; e.classList.add('flipping');
+    say(it.flipped ? '裏返した！ 20% 早く 乾くよ' : 'おもてに もどした', 2000);
+    if (!settings.flipTipDone) { settings.flipTipDone = true; saveSettings(); }
+    return true;
+  }
+  /* はじめて 裏返せる 物を 干したとき、1回だけ 教える（設定に 保存） */
+  var lastPointer = 'touch';
+  function flipTip(id) {
+    var it = sim.items[id];
+    if (settings.flipTipDone || !it || !it.canFlip || it.state !== 'hung' || it.flipped) return;
+    settings.flipTipDone = true; saveSettings();
+    say((lastPointer === 'mouse' ? 'ダブルクリック' : 'ダブルタップ') + 'で 裏返すと 早く 乾くよ', 6000);
+    var e = els[id]; e.classList.remove('hint'); void e.offsetWidth; e.classList.add('hint'); setTimeout(function () { e.classList.remove('hint'); }, 6000);
+  }
   function tap(id) {
     if (!sim || sim.phase === 'end') return;
     var it = sim.items[id];
-    if (pinMode) {
-      if (it.state === 'hung' && it.row !== 'pin' && it.w >= 2) { if (sim.pin(id)) SND.hang(); else { SND.bad(); say('せんたくばさみが もう ないよ', 2000); } if (!sim.pinsLeft) pinMode = false; }
+    if (pinMode && it.state === 'hung') {   // とめる モード（落ちた物・かごの 物は ふつうに ひろう／干す）
+      if (it.row !== 'pin' && it.w >= 2) { if (sim.pin(id)) sfx('pin'); else { sfx('bad'); say('せんたくばさみが もう ないよ', 2000); } if (!sim.pinsLeft) pinMode = false; }
       else say('とめられるのは さおの 大きい物だけ', 2000);
       render(true); return;
     }
-    if (it.state === 'hung') { sim.takeIn(id); SND.take(); }
-    else if (sim.rehang(id)) SND.hang();
-    else { SND.bad(); say('空いている 場所が ないよ', 2000); }
+    if (it.state === 'hung') { sim.takeIn(id); sfx('take'); }
+    else if (sim.rehang(id)) { sfx(sim.phase === 'run' ? 'rehang' : 'hang'); render(true); flipTip(id); }
+    else { sfx('bad'); say('空いている 場所が ないよ', 2000); }
     render(true);
   }
   document.addEventListener('pointerdown', onDown);
@@ -395,8 +433,8 @@
     if (d.ghost) {
       d.ghost.remove();
       var hit = document.elementFromPoint(ev.clientX, ev.clientY), e = hit && hit.closest ? hit.closest('.item') : null;
-      if (e && sim.pin(+e.dataset.id, true)) SND.hang(); else { SND.bad(); say('とめられるのは さおの 大きい物だけ', 2000); }
-    } else if (ev.type === 'pointerup') { pinMode = !pinMode && sim.pinsLeft > 0; if (!sim.pinsLeft && !pinMode) say('とめた物を かごに もどすと はずせるよ', 2400); }
+      if (e && sim.pin(+e.dataset.id, true)) sfx('pin'); else { sfx('bad'); say('とめられるのは さおの 大きい物だけ', 2000); }
+    } else if (ev.type === 'pointerup') { sfx('click'); pinMode = !pinMode && sim.pinsLeft > 0; if (!sim.pinsLeft && !pinMode) say('とめた物を かごに もどすと はずせるよ', 2400); }
     render(true);
   }
   $('pintray').addEventListener('pointerup', pinUp);
@@ -405,13 +443,21 @@
   function pressRun() {
     if (!sim || sim.phase !== 'morning') return;
     var rest = sim.items.filter(function (q) { return q.state !== 'hung'; }).length;
-    if (rest === sim.items.length) { SND.bad(); say('まず 洗濯物を ほそう', 2200); return; }
-    if (rest && !startWarned) { startWarned = true; SND.bad(); say('かごに まだ ' + rest + '枚 あるよ。もう1回 おすと スタート', 3200); return; }
+    if (rest === sim.items.length) { sfx('bad'); say('まず 洗濯物を ほそう', 2200); return; }
+    if (rest && !startWarned) { startWarned = true; sfx('bad'); say('かごに まだ ' + rest + '枚 あるよ。もう1回 おすと スタート', 3200); return; }
     pinMode = false;
-    sim.start(); beep(660, 990, 0.15, 0.2);
+    sim.start(); sfx('start');
     render(true);
   }
-  function toggleSpeed() { speed = speed === 2 ? 1 : 2; render(); }
+  function toggleSpeed() { speed = speed === 2 ? 1 : 2; sfx(speed === 2 ? 'speedUp' : 'speedDown'); updateMusic(); render(); }
+  /* 雨の 知らせが 出ている 間だけ：干してある 物を ぜんぶ 取りこむ（雨が やむまでの 取りこみは「むだ」に 数えない） */
+  function takeAll() {
+    if (!sim || !rainAlert()) return;
+    var n = 0; sim.items.forEach(function (q) { if (q.state === 'hung' && sim.takeIn(q.id)) n++; });
+    if (n) { sfx('takeAll'); say(n + '枚 取りこんだよ！', 2000); }
+    render(true);
+  }
+  $('btn-takeall').addEventListener('click', takeAll);
   $('btn-run').addEventListener('click', pressRun);
   $('btn-speed').addEventListener('click', toggleSpeed);
 
@@ -420,11 +466,12 @@
   function frame(ts) {
     var dt = Math.min(0.25, (ts - lastTs) / 1000 || 0); lastTs = ts;
     if (cur === 'play' && sim) {
-      if (sim.phase === 'run' && !quitOpen) {
+      if (sim.phase === 'run' && !quitOpen && $('snd-modal').hidden) {
         acc += dt * speed;
         while (acc >= S.DT && sim.phase === 'run') { sim.step(); acc -= S.DT; }
       }
       render();
+      updateMusic();
     }
     requestAnimationFrame(frame);
   }
@@ -457,9 +504,11 @@
     $('btn-retry').textContent = r.success ? 'もう一回' : 'もう一回 ならべ直す';
     var nx = mode === 'stage' && r.success && day.id < S.STAGES.length;
     $('btn-next').hidden = !nx;
-    show('result');
-    if (r.success) { SND.win(); kyuSay(r.stars === 3 ? 'ぜんぶ からっと！ せんたく名人〜' : 'ぜんぶ 乾いた！ つぎは 取りこみなしで ★3つ'); }
-    else { SND.lose(); kyuSay(r.near * 2 >= r.total ? 'おしい！ ならべ方を 少し かえてみよう' : '生乾き… 間を あけて、日なたに ほそう'); }
+    resultMusic = false; show('result');
+    try { SO.music(null); SO.jingle(r.success ? 'win' : 'lose'); } catch (e) {}   // 曲を 止めて ジングル
+    resultMusic = true; updateMusic();   // ジングルの あとに 朝の 曲へ
+    if (r.success) { kyuSay(r.stars === 3 ? 'ぜんぶ からっと！ せんたく名人〜' : 'ぜんぶ 乾いた！ つぎは 取りこみなしで ★3つ'); }
+    else { kyuSay(r.near * 2 >= r.total ? 'おしい！ ならべ方を 少し かえてみよう' : '生乾き… 間を あけて、日なたに ほそう'); }
   }
   $('btn-retry').addEventListener('click', function () { startDay(day, true); });
   $('btn-next').addEventListener('click', function () { openForecast(S.STAGES[day.id]); });
@@ -475,13 +524,15 @@
 
   /* ---------- 遊び方 ---------- */
   var TUT = [
-    { t: 'ならべる', x: 'かごの 洗濯物を ドラッグして、さおや ピンチハンガーに ほそう。ピンチハンガーは 小物（くつした・ハンカチ）だけ。タップでも 出し入れ できるよ。' },
-    { t: '日なたと 風', x: '日なたは よく 乾く。かげは おそい。そとの さおは 風で 少し 早い。となりと ぴったり くっつくと おそくなるから、1マス あけよう。' },
-    { t: 'スタート！', x: 'スタートで 9時〜17時が 早送り（60秒）。5時までに ぜんぶ 100% で 成功。ジーンズと パーカーは ダブルタップで 裏返すと 早く 乾くよ。' },
-    { t: '雨と つよい風', x: '雨に ぬれると 0% に もどる。ふる前に タップで 取りこんで、やんだら 干し直そう。風の 強い日は そとの さおの 大きい物を せんたくばさみで とめよう。' }
+    { pic: 'place', t: 'ならべる', x: 'かごの 洗濯物を ドラッグして、さおや ピンチハンガーに ほそう。ピンチハンガーは 小物（くつした・ハンカチ）だけ。タップでも 出し入れ できるよ。' },
+    { pic: 'sun', t: '日なたと 風', x: '日なたは よく 乾く。かげは おそい。そとの さおは 風で 少し 早い。となりと ぴったり くっつくと おそくなるから、1マス あけよう。' },
+    { pic: 'flip', t: '裏返す', x: 'ジーンズと パーカーは 裏返せる（「↻うら」の しるしが 目じるし）。スマホは ダブルタップ、PC は ダブルクリック。裏返すと 乾くのが 20% 早くなる。もう1回で おもてに もどるよ。' },
+    { pic: 'start', t: 'スタート！', x: 'スタートで 9時〜17時が 早送り（60秒。2倍速も できる）。5時までに ぜんぶ 100% に なれば 成功！' },
+    { pic: 'rain', t: '雨と つよい風', x: '雨に ぬれると 0% に もどる。ふる前に タップか「ぜんぶ 取りこむ」で 取りこんで、やんだら 干し直そう。風の 強い日は そとの さおの 大きい物を せんたくばさみで とめよう。' }
   ];
   var tutI = 0, tutAfter = null;
-  function tutPic(i) {
+  function tutPic(idx) {
+    var i = ['place', 'sun', 'start', 'rain', 'flip'].indexOf(TUT[idx].pic);
     var o = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 150" preserveAspectRatio="xMidYMid slice"><rect width="320" height="150" fill="#CFEBFF"/>';
     var rod = function (y) { return '<rect x="14" y="' + y + '" width="292" height="7" rx="3.500" fill="#D9DEE8" stroke="#18213A" stroke-width="2"/>'; };
     if (i === 0) o += rod(24) + nest(A.item('tee', 0), 30, 22, 72, 60) + '<rect x="130" y="96" width="150" height="46" rx="10" fill="#FFF8E6" stroke="#18213A" stroke-width="2"/>' + nest(A.item('sock', 0), 146, 100, 30, 38) + nest(A.item('hanky', 0), 180, 102, 30, 34) +
@@ -489,6 +540,13 @@
     else if (i === 1) o += '<circle cx="276" cy="30" r="16" fill="#FFD54A" stroke="#F2994A" stroke-width="2.500"/>' + rod(40) + nest(A.item('tee', 1), 24, 38, 66, 55) + nest(A.item('tee', 0), 90, 38, 66, 55) + nest(A.item('parka', 0), 214, 38, 66, 58) +
       '<rect x="0" y="0" width="60" height="150" fill="rgba(30,40,90,.36)"/><text x="6" y="120" font-size="13" font-weight="800" fill="#fff">かげ</text><text x="62" y="112" font-size="13" font-weight="800" fill="#C0392B">ぴったり ×</text><text x="208" y="116" font-size="13" font-weight="800" fill="#1F7A45">1マス あける ○</text>';
     else if (i === 2) o += rod(24) + nest(A.item('jeans', 0, true), 30, 22, 110, 72) + nest(A.item('parka', 0, true), 180, 22, 74, 65) + '<rect x="96" y="106" width="128" height="34" rx="12" fill="#F5C21B" stroke="#18213A" stroke-width="2"/><text x="160" y="129" font-size="17" font-weight="900" text-anchor="middle" fill="#18213A">9:00 → 17:00</text>';
+    else if (i === 4) o += rod(24) + nest(A.item('jeans', 0, false), 14, 22, 104, 68) + nest(A.item('jeans', 0, true), 202, 22, 104, 68) +
+      '<path d="M128 56 H186" stroke="#18213A" stroke-width="4" stroke-linecap="round"/><path d="M176 46 L190 56 L176 66" fill="none" stroke="#18213A" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>' +
+      '<text x="158" y="40" font-size="12" font-weight="900" text-anchor="middle" fill="#18213A">ダブルタップ</text>' +
+      '<rect x="20" y="98" width="58" height="20" rx="6" fill="#fff" stroke="#18213A" stroke-width="1.500"/><text x="49" y="113" font-size="12" font-weight="900" text-anchor="middle" fill="#18213A">おもて</text>' +
+      '<rect x="216" y="98" width="40" height="20" rx="6" fill="#7B4BD6"/><text x="236" y="113" font-size="12" font-weight="900" text-anchor="middle" fill="#fff">うら</text>' +
+      '<text x="282" y="114" font-size="14" font-weight="900" text-anchor="middle" fill="#1F7A45">+20%</text>' +
+      nest(A.item('parka', 0, false), 96, 84, 62, 54) + nest(A.item('parka', 0, true), 150, 84, 62, 54) + '<text x="160" y="146" font-size="11" font-weight="800" text-anchor="middle" fill="#34425E">パーカーも 同じ</text>';
     else o += '<rect width="320" height="150" fill="#9FB4D6"/>' + rod(24) + nest(A.icon('rain'), 20, 34, 70, 70) + nest(A.item('towel', 1), 120, 22, 100, 60) + nest(A.PIN, 132, 10, 14, 23) + nest(A.PIN, 196, 10, 14, 23) + nest(A.icon('wind2'), 236, 40, 64, 64) + '<image href="img/kyuppo.svg" x="20" y="92" width="52" height="52"/><text x="80" y="128" font-size="15" font-weight="900" fill="#18213A">にゃっ！ 雨だよ</text>';
     return o + '</svg>';
   }
@@ -512,24 +570,34 @@
   $('btn-start').addEventListener('click', function () { withTutorial(function () { show('select'); }); });
   $('btn-daily').addEventListener('click', function () { withTutorial(function () { openForecast(S.dailyDef()); }); });
   $('btn-howto').addEventListener('click', function () { openTutorial(null); });
-  $('btn-sound').addEventListener('click', function () { settings.mute = !settings.mute; saveSettings(); applyMute(); if (!settings.mute) SND.hang(); });
+  ['btn-music', 'snd-music'].forEach(function (id) { $(id).addEventListener('click', function () { toggleSound('music'); }); });
+  ['btn-sfx', 'snd-sfx'].forEach(function (id) { $(id).addEventListener('click', function () { toggleSound('sfx'); }); });
+  $('btn-snd').addEventListener('click', function () { $('snd-modal').hidden = false; });
+  $('snd-close').addEventListener('click', function () { $('snd-modal').hidden = true; });
+  /* ボタン全般の「ぽち」（自分の 音が ある ボタンは data-sfx="none"） */
+  document.addEventListener('click', function (e) { var b = e.target.closest && e.target.closest('button'); if (b && !b.disabled && b.dataset.sfx !== 'none') sfx('click'); });
   $('btn-sel-back').addEventListener('click', function () { show('title'); });
   $('btn-fc-back').addEventListener('click', function () { show(mode === 'daily' ? 'title' : 'select'); });
   $('btn-go').addEventListener('click', function () { startDay(day, false); });
   document.addEventListener('keydown', function (e) {
-    if (e.key === 'Escape') { if (!$('tut').hidden) closeTutorial(false); else if (quitOpen) closeQuit(); else if (cur === 'play') openQuit(); return; }
-    if ((e.key === ' ' || e.code === 'Space') && cur === 'play' && !quitOpen && $('tut').hidden && sim) {
+    if (e.key === 'Escape') { if (!$('snd-modal').hidden) $('snd-modal').hidden = true; else if (!$('tut').hidden) closeTutorial(false); else if (quitOpen) closeQuit(); else if (cur === 'play') openQuit(); return; }
+    if ((e.key === ' ' || e.code === 'Space') && cur === 'play' && !quitOpen && $('tut').hidden && $('snd-modal').hidden && sim) {
       e.preventDefault();
       if (sim.phase === 'morning') pressRun(); else toggleSpeed();
     }
   });
-  window.addEventListener('resize', function () { if (cur === 'play') { fit(); render(true); } });
+  function refit() { if (cur === 'play') { fit(); render(true); } }
+  window.addEventListener('resize', refit);
+  window.addEventListener('orientationchange', function () { setTimeout(refit, 250); });
+  if (window.visualViewport) window.visualViewport.addEventListener('resize', refit);
+  /* iPhone の Safari：ピンチ・ダブルタップで 画面が 拡大しないように（ゲーム中だけ） */
+  ['gesturestart', 'gesturechange'].forEach(function (ev) { document.addEventListener(ev, function (e) { if (cur === 'play') e.preventDefault(); }, { passive: false }); });
 
   /* ---------- キット（?tutorial=1） ---------- */
   function tutorialFromKit() {
     if (cur !== 'title' && cur !== 'play') show('title');
     openTutorial(null);
-    kyuSay('まずは 遊び方だよ。4つだけ！', { pos: 'top' });
+    kyuSay('まずは 遊び方だよ。5つだけ！', { pos: 'top' });
   }
   K.onTutorial = tutorialFromKit;
   if (/[?&]tutorial=1(&|$)/.test(location.search)) {
@@ -542,6 +610,7 @@
     startDay: function (n, keep) { startDay(n === 'daily' ? S.dailyDef() : typeof n === 'number' ? S.STAGES[n - 1] : n, keep); },
     forecast: function (n) { openForecast(n === 'daily' ? S.dailyDef() : S.STAGES[n - 1]); },
     speed: function (v) { if (v) speed = v; return speed; },
+    rainAlert: rainAlert, takeAll: takeAll, settings: function () { return settings; },
     fast: function (sec) { sim.run(sec); render(true); },   // 画面を 待たずに ゲームの 時間を 進める
     render: function () { render(true); }, unlocked: unlocked, save: save, slotXY: function (id, row, c) { var p = slotXY(sim.items[id], row, c), r = $('scene').getBoundingClientRect(); return [r.left + p[0], r.top + p[1]]; }
   };
