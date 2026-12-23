@@ -101,9 +101,62 @@ ok(s.result().success && s.result().stars === 2, '成功でも むだな 取り�
 s = new S.Sim({ stage: { weather: W({}), load: ['towel', 'jeans', 'sock'], seed: 1 } }); s.place(2, 'in', 0); s.start(); s.run(60);
 ok(s.result().stars === 0 && !s.result().success, '90%以上が 半分 未満 → ★0');
 
+console.log('[こい色の 服・色あせ]');
+function fadeSim(shadow, rain) { return new S.Sim({ stage: { weather: W({ shadow: shadow || NOSHADE, rain: rain || null }), load: ['teeD', 'teeD', 'teeD', 'parkaD', 'tee', 'parka'], seed: 1 } }); }
+s = fadeSim(); s.place(0, 'in', 0); s.place(1, 'in', 3); s.flip(1); s.place(3, 'out', 0); s.place(4, 'in', 6); s.start(); s.run(1);
+ok(near(s.items[0].fade, S.RATE.fade) && S.RATE.fade === 4, 'こい色の 服を 日なたに おもての まま：色あせ 1秒に 4', s.items[0].fade);
+ok(s.items[1].fade === 0, '裏返していれば 色あせしない');
+ok(s.items[2].fade === 0, 'かごの 中は 色あせしない');
+ok(near(s.items[3].fade, 4), 'くろい パーカーも 同じ');
+ok(s.items[4].fade === 0 && !s.items[4].dark, 'ふつうの 色の 服は 色あせしない');
+ok(near(s.items[0].dry, 3) && near(s.items[1].dry, 3), 'こいあおの Tシャツは 裏返しても 乾く 速さは 同じ（色あせを ふせぐだけ）', [s.items[0].dry, s.items[1].dry]);
+s.run(23.9); ok(!s.items[0].faded && s.items[0].fade < 100, '24.9秒では まだ（' + s.items[0].fade.toFixed(1) + '）');
+var ev = []; s.listener = function (n, a) { if (n === 'faded' || n === 'fadeSoon') ev.push(n + a.id); };
+s.run(0.2); ok(s.items[0].faded && s.items[0].fade === 100 && ev.indexOf('faded0') >= 0, '日なた 25秒で 色あせ（知らせが 出る）', ev);
+s.flip(0); s.run(5); ok(s.items[0].faded, '色あせは もどらない（あとから 裏返しても）');
+s = fadeSim(); s.place(3, 'in', 0); s.place(5, 'in', 3); s.flip(3); s.flip(5); s.start(); s.run(1);
+ok(near(s.items[3].dry, 3.6) && near(s.items[5].dry, 3.6) && s.items[3].fade === 0, 'くろい パーカーは 裏返すと 20% 早く 乾き、色あせも しない');
+s = fadeSim({ L0: 3, tL: 1e9, tR: 59, R1: 0 });   // 左の 3マスが ずっと かげ
+s.place(0, 'in', 0); s.place(1, 'in', 2); s.place(2, 'in', 5); s.start(); s.run(2);
+ok(s.items[0].fade === 0, '日かげでは 色あせしない');
+ok(near(s.items[1].fade, 4) && near(s.items[2].fade, 8), '半分だけ 日なたなら 半分の 速さ', [s.items[1].fade, s.items[2].fade]);
+s = fadeSim(null, [0, 10]); s.place(0, 'in', 0); s.start(); s.run(5); ok(s.items[0].fade === 0, '雨の 間は 色あせしない');
+s = fadeSim(); s.place(0, 'in', 0); s.start(); s.run(12.2); ev = []; s.listener = function (n) { ev.push(n); }; s.run(0.5);
+ok(ev.indexOf('fadeSoon') >= 0, '半分（50）を こえると「あせそう」の 知らせ');
+function starRun(load, f) { var q = new S.Sim({ stage: { weather: W({}), load: load, seed: 1 } }); f(q); q.run(60); return q.result(); }
+r = starRun(['teeD', 'sock'], function (q) { q.place(0, 'in', 0); q.place(1, 'in', 4); q.start(); });
+ok(r.success && r.faded === 1 && r.stars === 2 && r.items[0].faded, '成功 ＋ 色あせ → ★3 が ★2 に（成功は 成功の まま）', r.stars);
+r = starRun(['teeD', 'sock'], function (q) { q.place(0, 'in', 0); q.flip(0); q.place(1, 'in', 4); q.start(); });
+ok(r.success && r.faded === 0 && r.stars === 3, '裏返して おけば ★3');
+r = starRun(['teeD', 'sock'], function (q) { q.place(0, 'in', 0); q.place(1, 'in', 4); q.start(); q.run(50); q.takeIn(1); });
+ok(r.success && r.stars === 1, '成功 ＋ むだな 取りこみ ＋ 色あせ → ★1', r.stars);
+r = starRun(['teeD', 'towel'], function (q) { q.place(0, 'in', 0); q.place(1, 'in', 2); q.start(); });
+ok(!r.success && r.faded === 1 && r.stars === 0, '失敗（★1）＋ 色あせ → ★0（失敗は 失敗の まま）', r);
+r = starRun(['teeD', 'teeD', 'sock'], function (q) { q.place(0, 'in', 0); q.place(1, 'in', 3); q.place(2, 'pin', 5); q.start(); });
+ok(r.faded === 2 && r.stars === 2, '色あせが 2枚でも へるのは ★1つ', r.stars);
+ok(S.LOADS.a.every(function (t) { return !S.TYPES[t].dark; }) && S.LOADS.b.filter(function (t) { return S.TYPES[t].dark; }).length === 1 && S.LOADS.c.filter(function (t) { return S.TYPES[t].dark; }).length === 2, 'こい色の 服：1日目 なし・2日目 1枚・3日目 2枚');
+
+console.log('[せんたくの ちえ]');
+var TP = require(path.join(__dirname, '..', 'js', 'tips.js'));
+ok(TP.TIPS.length === 9 && TP.TIPS.every(function (t) { return t.id && t.title && t.text && /いいよ|にくいよ|やすいよ|いるよ|みよう/.test(t.text); }), 'ちえは 9つ。言い切りすぎない 言い方（〜すると いいよ など）', TP.TIPS.filter(function (t) { return !/いいよ|にくいよ|やすいよ|いるよ|みよう/.test(t.text); }).map(function (t) { return t.id; }));
+ok(TP.ORDER.slice().sort().join() === TP.TIPS.map(function (t) { return t.id; }).sort().join(), 'えらぶ 順に ぜんぶ 入っている');
+function dayOf(st) { var w = S.WEATHERS[st.weather]; return { types: S.LOADS[st.load], rain: !!w.rain, gusts: w.gusts.length > 0 }; }
+var D1 = dayOf(S.STAGES[0]), D2 = dayOf(S.STAGES[1]), D3 = dayOf(S.STAGES[2]);
+ok(TP.pick(D1, { success: true }, [], 0) === 'jeans', '1日目（晴れ・ジーンズあり）：さいしょは ジーンズの ちえ', TP.pick(D1, { success: true }, [], 0));
+ok(TP.pick(D2, { success: true }, [], 0) === 'dark' && TP.pick(D2, { success: true }, ['dark'], 1) === 'wind', '2日目（こい色・つよい風）：こい色 → 風の ちえ');
+ok(TP.pick(D3, { success: true }, ['dark'], 0) === 'rain', '3日目（雨）：雨の ちえ');
+ok(['dark', 'rain', 'wind'].every(function (id) { return TP.pick(D1, { success: true }, [], 0) !== id; }) && !TP.byId('dark').when(D1) && !TP.byId('rain').when(D1) && !TP.byId('wind').when(D1), 'その日に 関係が ない ちえ（こい色・雨・風）は 1日目には 出ない');
+ok(TP.pick(D2, { success: true, falls: 1 }, ['dark'], 0) === 'wind' && TP.pick(D3, { success: false, wet: 2 }, [], 0) === 'rain' && TP.pick(D2, { success: true, faded: 1 }, ['dark', 'wind'], 3) !== 'dark', '起きた ことに 合う ちえを 先に（落ちた → 風、ぬれた → 雨。見た ものより まだの ものを 先に）');
+ok(TP.pick(D1, { success: false }, [], 0) === 'gap', '生乾き → 間を あける ちえ');
+var allIds = TP.TIPS.map(function (t) { return t.id; });
+ok(TP.pick(D2, { success: true, faded: 1 }, allIds, 0) === 'dark' && TP.pick(D3, { success: true }, allIds, 0) !== TP.pick(D3, { success: true }, allIds, 1), 'ぜんぶ 見た あとは、起きた ことに 合う もの／順ぐりに');
+var seenAll = [], cnt = 0; [D1, D2, D3, D1, D2, D3, D1, D2, D3, D1, D2, D3].forEach(function (d) { var id = TP.pick(d, { success: true }, seenAll, cnt++); if (seenAll.indexOf(id) < 0) seenAll.push(id); });
+ok(seenAll.length === 9, '3日を くり返し 遊ぶと 9つ ぜんぶ 集まる（' + seenAll.length + '）', seenAll);
+
 console.log('[ステージ・今日のせんたく：成功できる ならべ方が ある／左づめは 失敗]');
 B.allDays().forEach(function (d) {
   var r = B.search(d.stage, { restarts: 40, iters: 400, seed: 7 });
+  ok(r.result.stars === 3 && r.result.faded === 0, d.label + '：★3 が とれる（色あせ なし・むだな 取りこみ なし）');
   ok(r.result.success, d.label + '：成功できる ならべ方が ある（さいごの 1枚 ' + (r.result.finish || 0).toFixed(1) + '秒・★' + r.result.stars + '・' + r.result.score + '点）');
   var again = B.runPlan(d.stage, r.plan);
   ok(again.success === r.result.success && again.score === r.result.score, d.label + '：同じ ならべ方は 同じ結果');

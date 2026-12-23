@@ -89,8 +89,8 @@ with sync_playwright() as p:
     pg.click('#btn-start'); pg.wait_for_timeout(200)
     ok(pg.is_visible('#tut') and screen(pg) == 'title', 'はじめて：はじめる → まず 遊び方')
     n = 0
-    while pg.is_visible('#tut') and n < 6: pg.click('#tut-next'); pg.wait_for_timeout(120); n += 1
-    ok(n == 5 and screen(pg) == 'select', '遊び方は 5まい → 日えらびへ', n)
+    while pg.is_visible('#tut') and n < 8: pg.click('#tut-next'); pg.wait_for_timeout(120); n += 1
+    ok(n == 6 and screen(pg) == 'select', '遊び方は 6まい → 日えらびへ', n)
     cards = pg.locator('.day-card')
     ok(cards.count() == 3 and not cards.nth(0).is_disabled() and cards.nth(1).is_disabled() and cards.nth(2).is_disabled(), '日えらび：3日。さいしょは 1日目だけ あそべる')
     ok('晴れの日' in cards.nth(0).inner_text() and '8枚' in cards.nth(0).inner_text() and '風の強い日' in cards.nth(1).inner_text() and 'にわか雨の日' in cards.nth(2).inner_text(), '1.晴れの日 8枚／2.風の強い日／3.にわか雨の日', cards.nth(0).inner_text())

@@ -177,7 +177,7 @@ with sync_playwright() as p:
     pg.click('#btn-howto'); pg.wait_for_timeout(150); pg.click('#tut-next'); pg.click('#tut-next'); pg.wait_for_timeout(150)
     tx = pg.inner_text('#tut-text')
     ok(pg.inner_text('#tut-title') == '裏返す' and all(k in tx for k in ('ジーンズ', 'パーカー', 'ダブルタップ', 'ダブルクリック', '20%')), '遊び方 3まい目「裏返す」：どれが・やり方（スマホ／PC）・効果（20% 早く）', tx)
-    ok(pg.locator('#tut-dots i').count() == 5 and 'おもて' in pg.inner_text('#tut-pic') and 'うら' in pg.inner_text('#tut-pic') and pg.locator('#tut-pic svg svg').count() >= 4, '絵つき（おもて → うら）')
+    ok(pg.locator('#tut-dots i').count() == 6 and 'おもて' in pg.inner_text('#tut-pic') and 'うら' in pg.inner_text('#tut-pic') and pg.locator('#tut-pic svg svg').count() >= 4, '絵つき（おもて → うら）')
     pg.screenshot(path=str(SHOTS / 'howto_flip.png'))
     pg.click('#tut-skip'); pg.evaluate("__sen.startDay(1)"); pg.wait_for_timeout(200)
     # 1日目：0 バスタオル 1 ジーンズ 2,3 Tシャツ 4 パーカー 5,6 くつした 7 ハンカチ

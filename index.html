@@ -30,7 +30,8 @@
     <button class="btn daily" id="btn-daily"><span class="d-main">今日のせんたく</span><small id="daily-sub">みんな 同じ 1日</small></button>
   </div>
   <div class="sub-actions">
-    <button class="btn small wide" id="btn-howto">遊び方</button>
+    <button class="btn small" id="btn-howto">遊び方</button>
+    <button class="btn small tipsbtn" id="btn-tips">せんたくの ちえ<small>0 / 9</small></button>
     <button class="btn small" id="btn-music" aria-pressed="true" data-sfx="none">音楽 オン</button>
     <button class="btn small" id="btn-sfx" aria-pressed="true" data-sfx="none">効果音 オン</button>
   </div>
@@ -122,6 +123,11 @@
     <div class="grade" id="res-grade"></div>
     <div class="newbest" id="res-newbest" hidden>自己ベスト更新</div>
   </div>
+  <div class="res-tip" id="res-tip">
+    <div class="res-tip-head"><img src="img/kyuppo.svg" alt="" width="30" height="30"><b>おうちでも やってみよう</b><span class="newtip" id="res-tip-new" hidden>あたらしい！</span></div>
+    <div class="res-tip-body"><span class="pic" id="res-tip-pic" aria-hidden="true"></span><span><b id="res-tip-title"></b><span class="tx" id="res-tip-text"></span></span></div>
+    <button class="linkbtn" id="res-tip-all" type="button">せんたくの ちえを ぜんぶ 見る</button>
+  </div>
   <div class="res-list" id="res-list"></div>
   <div class="again">
     <button class="btn primary" id="btn-retry">もう一回</button>
@@ -142,6 +148,16 @@
       <button class="btn small" id="quit-yes">はい</button>
       <button class="btn primary" id="quit-no">つづける</button>
     </div>
+  </div>
+</div>
+
+<!-- せんたくの ちえ -->
+<div class="modal" id="tips-modal" hidden role="dialog" aria-modal="true" aria-labelledby="tips-title">
+  <div class="sheet tips-sheet">
+    <h2 id="tips-title">せんたくの ちえ <small id="tips-count"></small></h2>
+    <p class="tips-lead">おうちの 洗濯でも ためして みよう。おうちの 人と いっしょにね。</p>
+    <div class="tips-list" id="tips-list"></div>
+    <button class="btn primary" id="tips-close">とじる</button>
   </div>
 </div>
 
@@ -174,6 +190,7 @@
 <script src="js/sound.js"></script>
 <script src="js/art.js"></script>
 <script src="js/sim.js"></script>
+<script src="js/tips.js"></script>
 <script src="js/game.js"></script>
 <script src="https://kenji111w-tech.github.io/kit/kyuppo-brand.js" defer></script>
 </body>

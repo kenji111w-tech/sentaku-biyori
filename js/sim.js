@@ -4,7 +4,7 @@
 (function (root) {
   'use strict';
   var DT = 0.05, DAY = 60, TICKS = Math.round(DAY / DT), COLS = 8, PINS = 6, PIN_X0 = 1;
-  var RATE = { sun: 3, shade: 1, adj: 1, flip: 1.2, fallLoss: 30 };
+  var RATE = { sun: 3, shade: 1, adj: 1, flip: 1.2, fallLoss: 30, fade: 4 };   // fade＝こい色の 服が 日なたで おもての まま 1秒に たまる 色あせ（100 で 色あせ）
 
   /* 洗濯物の しゅるい：w＝使うマス、k＝重さの倍率、small＝ピンチハンガーに置ける、flip＝裏返せる */
   var TYPES = {
@@ -13,7 +13,10 @@
     tee:   { name: 'Tシャツ',    w: 2, k: 1 },
     parka: { name: 'パーカー',   w: 2, k: 1, flip: true },
     jeans: { name: 'ジーンズ',   w: 3, k: 0.7, flip: true },
-    towel: { name: 'バスタオル', w: 3, k: 0.7 }
+    towel: { name: 'バスタオル', w: 3, k: 0.7 },
+    /* こい色の 服（dark）：日なたに おもての まま 長く 当てると 色あせ。裏返せば 色あせしない */
+    teeD:   { name: 'こいあおの Tシャツ', w: 2, k: 1, flip: true, flipK: 1, dark: true },   // 裏返しても 速さは 同じ（色あせを ふせぐだけ）
+    parkaD: { name: 'くろい パーカー',   w: 2, k: 1, flip: true, dark: true }
   };
   var ROWS = ['out', 'in', 'pin'];   // そとの さお（風が当たる）・うちの さお・ピンチハンガー
 
@@ -30,8 +33,8 @@
   /* 洗濯物の くみあわせ（3日分） */
   var LOADS = {
     a: ['towel', 'jeans', 'tee', 'tee', 'parka', 'sock', 'sock', 'hanky'],   // 1日目は 大きい物から（かごの 順に 左から つめても 間に合う）
-    b: ['sock', 'sock', 'hanky', 'hanky', 'tee', 'tee', 'parka', 'parka', 'jeans', 'towel'],
-    c: ['sock', 'sock', 'sock', 'hanky', 'tee', 'tee', 'tee', 'parka', 'jeans', 'towel']
+    b: ['sock', 'sock', 'hanky', 'hanky', 'tee', 'teeD', 'parka', 'parka', 'jeans', 'towel'],
+    c: ['sock', 'sock', 'sock', 'hanky', 'tee', 'tee', 'teeD', 'parkaD', 'jeans', 'towel']
   };
   var STAGES = [
     { id: 1, weather: 'hare', load: 'a', seed: 11, tip: 'まずは れんしゅう。間を あけて ほそう' },
@@ -66,7 +69,7 @@
     this.listener = o.on || null;
     this.items = load.map(function (ty, i) {
       var T = TYPES[ty];
-      return { id: i, type: ty, w: T.w, k: T.k, small: !!T.small, canFlip: !!T.flip, state: 'basket', row: null, c: 0, last: null, dry: 0, flipped: false, pinned: false, doneAt: null, rate: 0 };
+      return { id: i, type: ty, w: T.w, k: T.k, small: !!T.small, canFlip: !!T.flip, flipK: T.flip ? (T.flipK || RATE.flip) : 1, dark: !!T.dark, fade: 0, faded: false, state: 'basket', row: null, c: 0, last: null, dry: 0, flipped: false, pinned: false, doneAt: null, rate: 0 };
     });
   }
   var P = Sim.prototype;
@@ -151,7 +154,13 @@
     if (it.row === 'out') b += this.weather.wind;
     if (this.adjacent(it)) b -= RATE.adj;
     if (b < 0) b = 0;
-    return b * it.k * (it.flipped ? RATE.flip : 1);
+    return b * it.k * (it.flipped ? it.flipK : 1);
+  };
+  /* いまの 色あせの 速さ（1秒あたり）。こい色・干してある・おもて・雨でない ときだけ、日なたの マスの わりあい × RATE.fade */
+  P.fadeRateOf = function (it) {
+    if (typeof it === 'number') it = this.items[it];
+    if (!it.dark || it.faded || it.state !== 'hung' || it.flipped || this.raining()) return 0;
+    return RATE.fade * this.sunFrac(it);
   };
   P.sunFrac = function (it) { var n = 0; for (var k = 0; k < it.w; k++) if (!this.shadeAt(it.row, it.c + k)) n++; return n / it.w; };
   P.start = function () { if (this.phase !== 'morning') return false; this.phase = 'run'; this.emit('start'); return true; };
@@ -181,6 +190,10 @@
       it = this.items[i];
       if (it.state !== 'hung') { it.rate = 0; continue; }
       if (rain) { it.rate = 0; this.wet(it); continue; }
+      if (it.dark && !it.faded) {
+        var fr = this.fadeRateOf(it);
+        if (fr > 0) { var f0 = it.fade; it.fade += fr * DT; if (f0 < 50 && it.fade >= 50) this.emit('fadeSoon', it); if (it.fade >= 100 - 1e-9) { it.fade = 100; it.faded = true; this.emit('faded', it); } }
+      }
       it.rate = this.rateOf(it);
       if (it.dry < 100) {
         it.dry += it.rate * DT;
@@ -198,11 +211,12 @@
       if (it.dry >= 100) { dry++; bonus += Math.max(0, Math.floor(DAY - (it.doneAt === null ? DAY : it.doneAt))) * 5; }
       if (it.dry >= 90) near++;
     });
-    var success = dry === n;
+    var success = dry === n, faded = this.items.filter(function (it) { return it.faded; }).length;
     var stars = success ? (this.wasted === 0 ? 3 : 2) : (near * 2 >= n ? 1 : 0);
-    return { success: success, stars: stars, score: dry * 100 + bonus, bonus: bonus, dry: dry, near: near, total: n,
+    if (faded && stars > 0) stars--;   // 色あせした 物が あると ★が 1つ へる（成功・失敗は 変わらない）
+    return { success: success, stars: stars, faded: faded, score: dry * 100 + bonus, bonus: bonus, dry: dry, near: near, total: n,
              takeIns: this.takeIns, wasted: this.wasted, falls: this.falls,
-             items: this.items.map(function (it) { return { id: it.id, type: it.type, dry: Math.floor(it.dry + 1e-9), doneAt: it.doneAt }; }) };
+             items: this.items.map(function (it) { return { id: it.id, type: it.type, dry: Math.floor(it.dry + 1e-9), doneAt: it.doneAt, faded: it.faded }; }) };
   };
 
   var API = { Sim: Sim, DT: DT, DAY: DAY, TICKS: TICKS, COLS: COLS, PINS: PINS, PIN_X0: PIN_X0, RATE: RATE, TYPES: TYPES, ROWS: ROWS,

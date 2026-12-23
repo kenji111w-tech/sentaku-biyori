@@ -1,7 +1,7 @@
 /* キュッポのせんたく日和：画面・操作・記録（ルールと 数字は js/sim.js） */
 (function () {
   'use strict';
-  var S = window.SentakuSim, A = window.SentakuArt;
+  var S = window.SentakuSim, A = window.SentakuArt, T = window.SentakuTips;
   var $ = function (id) { return document.getElementById(id); };
   var K = window.KyuppoBrand = window.KyuppoBrand || {};
   function kyuSay(t, o) { try { var k = window.KyuppoBrand; if (k && k.say) k.say(t, o); } catch (e) {} }
@@ -24,6 +24,7 @@
   function stageRec(n) { var r = save().stages[n]; return r || { stars: 0, score: 0 }; }
   function totalStars() { var t = 0; S.STAGES.forEach(function (st) { t += stageRec(st.id).stars; }); return t; }
   function unlocked(n) { return n === 1 || stageRec(n - 1).stars >= 2 || stageRec(n).stars > 0; }
+  function tipsSeen() { var t = save().tips; return Array.isArray(t) ? t : []; }
   function dailyRec() { var d = save().daily; return d && d.date === S.dateKey() ? d : null; }
 
   /* ---------- 音（js/sound.js。読めなくても 動く） ---------- */
@@ -70,6 +71,7 @@
     $('start-sub').textContent = '★ ' + totalStars() + ' / ' + S.STAGES.length * 3;
     var d = dailyRec(), def = S.dailyDef();
     $('daily-sub').textContent = d ? '今日の記録 ' + '★'.repeat(d.stars) + (d.stars ? ' ' : '') + d.score + '点' : S.WEATHERS[def.weather].name + '・みんな 同じ 1日';
+    $('btn-tips').innerHTML = 'せんたくの ちえ<small>' + tipsSeen().length + ' / ' + T.TIPS.length + '</small>';
     applySound();
   }
   function drawHero() {
@@ -136,19 +138,20 @@
 
   /* ---------- ベランダ ---------- */
   var sim = null, speed = 1, acc = 0, els = [], geo = { u: 40, pad: 14 }, lastLayout = null, pinMode = false, endTimer = 0, startWarned = false, lastResult = null, bubbleTimer = 0, gustTimer = 0, afterRain = false;
+  var wetCount = 0, lastTip = null;
   var ROWY = { out: 0.95, in: 3.25, pin: 5.62 };
   function startDay(def, keepLayout) {
     day = def; mode = def.id === 'daily' ? 'daily' : 'stage';
     clearTimeout(endTimer);
     sim = new S.Sim({ stage: def, on: onSim });
-    acc = 0; pinMode = false; startWarned = false; afterRain = false; drag = null; clearTimeout(tapTimer); tapWait = -1;
+    wetCount = 0; acc = 0; pinMode = false; startWarned = false; afterRain = false; drag = null; clearTimeout(tapTimer); tapWait = -1;
     $('items').innerHTML = ''; Array.prototype.slice.call($('basket').querySelectorAll('.item')).forEach(function (e) { e.remove(); });
     var cnt = {};
     els = sim.items.map(function (it) {
       var e = document.createElement('div'); e.className = 'item'; e.dataset.id = it.id; e.dataset.type = it.type;
       e.setAttribute('role', 'button'); e.setAttribute('aria-label', S.TYPES[it.type].name);
       it.variant = cnt[it.type] = (cnt[it.type] || 0) + 1;
-      e.innerHTML = A.item(it.type, it.variant, false) + '<span class="tack t1">' + A.PIN + '</span><span class="tack t2">' + A.PIN + '</span><span class="gauge"><i></i></span><span class="pct">0%</span>' + (it.canFlip ? '<span class="fliptag">↻うら</span>' : '');
+      e.innerHTML = A.item(it.type, it.variant, false) + '<span class="tack t1">' + A.PIN + '</span><span class="tack t2">' + A.PIN + '</span><span class="gauge"><i></i></span><span class="pct">0%</span>' + (it.canFlip ? '<span class="fliptag">↻うら</span>' : '') + (it.dark ? '<span class="darktag">こい色</span>' : '');
       e._flip = false;
       return e;
     });
@@ -243,6 +246,11 @@
       var d = Math.min(1, it.dry / 100), pctv = Math.floor(it.dry + 1e-9);
       if (e._pct !== pctv) { e._pct = pctv; e.style.setProperty('--d', d.toFixed(3)); e.querySelector('.pct').textContent = pctv >= 100 ? 'からっ！' : pctv + '%'; e.classList.toggle('done', pctv >= 100); }
       else e.style.setProperty('--d', d.toFixed(3));
+      if (it.dark) {
+        var fr = sim.phase === 'run' ? sim.fadeRateOf(it) : 0, fcls = it.faded ? 'faded' : fr > 0 && it.fade >= 50 ? 'fadesoon' : fr > 0 ? 'fading' : '';
+        if (e._fade !== fcls) { e._fade = fcls; e.classList.remove('faded', 'fadesoon', 'fading'); if (fcls) e.classList.add(fcls); e.querySelector('.darktag').textContent = it.faded ? 'いろあせ…' : fcls === 'fadesoon' ? 'いろが あせそう…' : 'こい色'; }
+        e.style.setProperty('--f', (it.fade / 100).toFixed(3));
+      }
       e.classList.toggle('pinned', it.pinned);
       e.classList.toggle('slow', st === 'hung' && it.dry < 100 && sim.adjacent(it));
       e.classList.toggle('pin-target', pinMode && st === 'hung' && it.w >= 2 && it.row !== 'pin');
@@ -287,13 +295,15 @@
   function onSim(name, a) {
     if (name === 'start') pinMode = false;
     if (name === 'start') lastLayout = { key: day.weather + day.load, items: sim.items.map(function (q) { return q.state === 'hung' ? { row: q.row, c: q.c, flipped: q.flipped, pinned: q.pinned } : null; }) };   // もう一回の ときに 同じ ならべ方から
+    else if (name === 'fadeSoon') { sfx('fadeSoon'); say(S.TYPES[a.type].name + 'の 色が あせそう！ うらがえそう', 3200); }
+    else if (name === 'faded') { sfx('faded'); say('あらら、色が あせちゃった…', 2600); }
     else if (name === 'dry') { sfx('dry'); if (!a || !els[a.id]) return; var e = els[a.id]; e.classList.remove('pop'); void e.offsetWidth; e.classList.add('pop'); }
     else if (name === 'fall') { sfx('fall'); $('kyu-bubble').hidden = true; }
     else if (name === 'gust') { sfx('gust'); var sc = $('scene'); sc.classList.add('gust'); clearTimeout(gustTimer); gustTimer = setTimeout(function () { sc.classList.remove('gust'); }, 1100 / speed); }
     else if (name === 'rainSoon') { sfx('rainSoon'); say('にゃっ！ もうすぐ 雨だよ。取りこんで！', 3200); }
     else if (name === 'rainStart') { sfx('rainStart'); }
     else if (name === 'rainEnd') { sfx('rainEnd'); say('雨が やんだよ。干し直そう！', 3000); }
-    else if (name === 'wet') { sfx('wet'); say(S.TYPES[a.type].name + 'が ぬれちゃった…', 2200); }
+    else if (name === 'wet') { wetCount++; sfx('wet'); say(S.TYPES[a.type].name + 'が ぬれちゃった…', 2200); }
     else if (name === 'end') { sfx('end'); endTimer = setTimeout(function () { showResult(a); }, 1100); }
   }
 
@@ -376,21 +386,24 @@
     sfx(it.flipped ? 'flip' : 'flipBack');
     render(true);
     var e = els[id], old = e.querySelector('.fx'); if (old) old.remove();
-    var fx = document.createElement('span'); fx.className = 'fx' + (it.flipped ? '' : ' back'); fx.textContent = it.flipped ? 'はやく かわく ↑' : 'もとの はやさ';
+    var fx = document.createElement('span'); fx.className = 'fx' + (it.flipped ? '' : ' back'); fx.textContent = it.flipped ? (it.flipK > 1 ? 'はやく かわく ↑' : 'いろあせ ふせぐ') : (it.flipK > 1 ? 'もとの はやさ' : 'おもて');
     e.appendChild(fx); setTimeout(function () { if (fx.parentNode) fx.remove(); }, 1500);
     e.classList.remove('flipping'); void e.offsetWidth; e.classList.add('flipping');
-    say(it.flipped ? '裏返した！ 20% 早く 乾くよ' : 'おもてに もどした', 2000);
-    if (!settings.flipTipDone) { settings.flipTipDone = true; saveSettings(); }
+    say(it.flipped ? (it.flipK > 1 ? '裏返した！ 20% 早く 乾くよ' : '裏返した！') + (it.dark ? ' 色あせも ふせげる' : '') : 'おもてに もどした', 2200);
+    if (!settings.flipTipDone && it.flipK > 1) { settings.flipTipDone = true; saveSettings(); }
+    if (!settings.darkTipDone && it.dark) { settings.darkTipDone = true; saveSettings(); }
     return true;
   }
   /* はじめて 裏返せる 物を 干したとき、1回だけ 教える（設定に 保存） */
   var lastPointer = 'touch';
   function flipTip(id) {
     var it = sim.items[id];
-    if (settings.flipTipDone || !it || !it.canFlip || it.state !== 'hung' || it.flipped) return;
-    settings.flipTipDone = true; saveSettings();
-    say((lastPointer === 'mouse' ? 'ダブルクリック' : 'ダブルタップ') + 'で 裏返すと 早く 乾くよ', 6000);
-    var e = els[id]; e.classList.remove('hint'); void e.offsetWidth; e.classList.add('hint'); setTimeout(function () { e.classList.remove('hint'); }, 6000);
+    if (!it || !it.canFlip || it.state !== 'hung' || it.flipped) return;
+    var how = lastPointer === 'mouse' ? 'ダブルクリック' : 'ダブルタップ';
+    if (!settings.flipTipDone && it.flipK > 1) { settings.flipTipDone = true; saveSettings(); say(how + 'で 裏返すと 早く 乾くよ。ポケットや ぬいめに 風と 日が あたるからね', 7000); }
+    else if (!settings.darkTipDone && it.dark) { settings.darkTipDone = true; saveSettings(); say('こい色の 服は 日なたで 色あせしやすい。' + how + 'で 裏返すと ふせげるよ', 7000); }
+    else return;
+    var e = els[id]; e.classList.remove('hint'); void e.offsetWidth; e.classList.add('hint'); setTimeout(function () { e.classList.remove('hint'); }, 7000);
   }
   function tap(id) {
     if (!sim || sim.phase === 'end') return;
@@ -487,18 +500,25 @@
       rec = stageRec(day.id);
       nb = r.score > rec.score && rec.score > 0; s.stages[day.id] = { stars: Math.max(rec.stars, r.stars), score: Math.max(rec.score, r.score) };
     }
+    // おうちでも やってみよう：その日に 合う「せんたくの ちえ」を 1つ
+    var seen = Array.isArray(s.tips) ? s.tips : [], plays = +s.plays || 0;
+    var tipId = T.pick({ types: sim.items.map(function (q) { return q.type; }), rain: !!W.rain, gusts: W.gusts.length > 0 }, { success: r.success, faded: r.faded, falls: r.falls, wet: wetCount }, seen, plays);
+    var tip = T.byId(tipId), isNew = seen.indexOf(tipId) < 0;
+    if (isNew) seen = seen.concat([tipId]);
+    s.tips = seen; s.plays = plays + 1; lastTip = { id: tipId, isNew: isNew };
+    $('res-tip-pic').innerHTML = tipIcon(tip.icon); $('res-tip-title').textContent = tip.title; $('res-tip-text').textContent = tip.text; $('res-tip-new').hidden = !isNew;
     store.set('save', s);
     $('res-mode').textContent = (mode === 'daily' ? '今日のせんたく ' + S.dateKey().slice(5).replace('-', '/') : day.id + '日目') + '・' + W.name;
     $('res-reason').textContent = r.success ? 'せいこう！ ぜんぶ からっと' : '生乾き…';
     $('res-reason').className = 'res-reason' + (r.success ? '' : ' bad');
     $('res-stars').innerHTML = stars(r.stars); $('res-stars').setAttribute('aria-label', '★' + r.stars);
     $('res-num').innerHTML = r.score + '<small>点</small>';
-    $('res-grade').textContent = '乾いた ' + r.dry + ' / ' + r.total + '枚・早く乾いた ボーナス ' + r.bonus + '点' + (r.wasted ? '・むだな 取りこみ ' + r.wasted + '回' : '') + (r.falls ? '・落とした ' + r.falls + '回' : '');
+    $('res-grade').textContent = '乾いた ' + r.dry + ' / ' + r.total + '枚・早く乾いた ボーナス ' + r.bonus + '点' + (r.wasted ? '・むだな 取りこみ ' + r.wasted + '回' : '') + (r.falls ? '・落とした ' + r.falls + '回' : '') + (r.faded ? '・色あせ ' + r.faded + '枚（★が 1つ へる）' : '');
     $('res-newbest').hidden = !nb;
     var h = '';
     r.items.forEach(function (q) {
       var it = sim.items[q.id];
-      h += '<div class="res-item' + (q.dry >= 100 ? '' : ' ng') + '"><span class="pic">' + A.item(q.type, it.variant, it.flipped) + '</span><span>' + S.TYPES[q.type].name + ' <b>' + q.dry + '%</b><span class="when">' + (q.dry >= 100 ? S.clockOf(q.doneAt) + ' に 乾いた' : 'あと ' + (100 - q.dry) + '%') + '</span></span></div>';
+      h += '<div class="res-item' + (q.dry >= 100 ? '' : ' ng') + (q.faded ? ' faded' : '') + '"><span class="pic">' + A.item(q.type, it.variant, it.flipped) + '</span><span>' + S.TYPES[q.type].name + ' <b>' + q.dry + '%</b><span class="when">' + (q.dry >= 100 ? S.clockOf(q.doneAt) + ' に 乾いた' : 'あと ' + (100 - q.dry) + '%') + (q.faded ? '・<em>色あせ…</em>' : '') + '</span></span></div>';
     });
     $('res-list').innerHTML = h;
     $('btn-retry').textContent = r.success ? 'もう一回' : 'もう一回 ならべ直す';
@@ -507,13 +527,34 @@
     resultMusic = false; show('result');
     try { SO.music(null); SO.jingle(r.success ? 'win' : 'lose'); } catch (e) {}   // 曲を 止めて ジングル
     resultMusic = true; updateMusic();   // ジングルの あとに 朝の 曲へ
-    if (r.success) { kyuSay(r.stars === 3 ? 'ぜんぶ からっと！ せんたく名人〜' : 'ぜんぶ 乾いた！ つぎは 取りこみなしで ★3つ'); }
+    if (r.success) { kyuSay(r.stars === 3 ? 'ぜんぶ からっと！ せんたく名人〜' : r.faded ? 'ぜんぶ 乾いた！ こい色の 服は 裏返すと ★が ふえるよ' : 'ぜんぶ 乾いた！ つぎは 取りこみなしで ★3つ'); }
     else { kyuSay(r.near * 2 >= r.total ? 'おしい！ ならべ方を 少し かえてみよう' : '生乾き… 間を あけて、日なたに ほそう'); }
   }
   $('btn-retry').addEventListener('click', function () { startDay(day, true); });
   $('btn-next').addEventListener('click', function () { openForecast(S.STAGES[day.id]); });
   $('btn-select').addEventListener('click', function () { show('select'); });
   $('btn-title').addEventListener('click', function () { show('title'); });
+
+  /* ---------- せんたくの ちえ（カード帳） ---------- */
+  function tipIcon(k) {
+    if (k === 'rain') return A.icon('rain');
+    if (k === 'pin') return A.PIN;
+    if (k === 'dark') return A.item('teeD', 1, true);
+    if (k === 'gap') return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 60" aria-hidden="true">' + nest(A.item('sock', 0), 8, 4, 40, 50) + nest(A.item('sock', 1), 72, 4, 40, 50) + '<path d="M46 30 H74 M52 24 L46 30 L52 36 M68 24 L74 30 L68 36" fill="none" stroke="#1F7A45" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+    return A.item(k, k === 'jeans' ? 0 : 1, k === 'jeans');
+  }
+  function openTips() {
+    var seen = tipsSeen(), h = '';
+    T.TIPS.forEach(function (t, i) {
+      var got = seen.indexOf(t.id) >= 0;
+      h += '<div class="tipcard' + (got ? '' : ' locked') + '" data-tip="' + t.id + '"><span class="pic">' + (got ? tipIcon(t.icon) : '？') + '</span><span><b>' + (i + 1) + '. ' + (got ? t.title : '？？？') + '</b><span class="tx">' + (got ? t.text : 'まだ 見つけて いない ちえ。遊ぶと 結果の 画面で 見つかるよ') + '</span></span></div>';
+    });
+    $('tips-list').innerHTML = h; $('tips-count').textContent = seen.length + ' / ' + T.TIPS.length;
+    $('tips-modal').hidden = false; $('tips-list').scrollTop = 0;
+  }
+  $('btn-tips').addEventListener('click', openTips);
+  $('res-tip-all').addEventListener('click', openTips);
+  $('tips-close').addEventListener('click', function () { $('tips-modal').hidden = true; });
 
   /* ---------- やめる ---------- */
   function openQuit() { quitOpen = true; $('quit-modal').hidden = false; }
@@ -526,13 +567,14 @@
   var TUT = [
     { pic: 'place', t: 'ならべる', x: 'かごの 洗濯物を ドラッグして、さおや ピンチハンガーに ほそう。ピンチハンガーは 小物（くつした・ハンカチ）だけ。タップでも 出し入れ できるよ。' },
     { pic: 'sun', t: '日なたと 風', x: '日なたは よく 乾く。かげは おそい。そとの さおは 風で 少し 早い。となりと ぴったり くっつくと おそくなるから、1マス あけよう。' },
-    { pic: 'flip', t: '裏返す', x: 'ジーンズと パーカーは 裏返せる（「↻うら」の しるしが 目じるし）。スマホは ダブルタップ、PC は ダブルクリック。裏返すと 乾くのが 20% 早くなる。もう1回で おもてに もどるよ。' },
+    { pic: 'flip', t: '裏返す', x: 'ジーンズと パーカーは 裏返せる（「↻うら」が 目じるし）。ポケットや ぬいめの 重なりは 乾きにくい。うらがえすと 風と 日が あたって、乾くのが 20% 早くなるよ。スマホは ダブルタップ、PC は ダブルクリック。' },
+    { pic: 'dark', t: 'こい色の 服', x: 'こいあおや くろの 服（「こい色」の しるし）は、強い 日なたに おもての まま 長く 当てると 色が あせる（★が 1つ へる）。うらがえすか、日かげに ほすと 色あせしにくいよ。' },
     { pic: 'start', t: 'スタート！', x: 'スタートで 9時〜17時が 早送り（60秒。2倍速も できる）。5時までに ぜんぶ 100% に なれば 成功！' },
     { pic: 'rain', t: '雨と つよい風', x: '雨に ぬれると 0% に もどる。ふる前に タップか「ぜんぶ 取りこむ」で 取りこんで、やんだら 干し直そう。風の 強い日は そとの さおの 大きい物を せんたくばさみで とめよう。' }
   ];
   var tutI = 0, tutAfter = null;
   function tutPic(idx) {
-    var i = ['place', 'sun', 'start', 'rain', 'flip'].indexOf(TUT[idx].pic);
+    var i = ['place', 'sun', 'start', 'rain', 'flip', 'dark'].indexOf(TUT[idx].pic);
     var o = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 150" preserveAspectRatio="xMidYMid slice"><rect width="320" height="150" fill="#CFEBFF"/>';
     var rod = function (y) { return '<rect x="14" y="' + y + '" width="292" height="7" rx="3.500" fill="#D9DEE8" stroke="#18213A" stroke-width="2"/>'; };
     if (i === 0) o += rod(24) + nest(A.item('tee', 0), 30, 22, 72, 60) + '<rect x="130" y="96" width="150" height="46" rx="10" fill="#FFF8E6" stroke="#18213A" stroke-width="2"/>' + nest(A.item('sock', 0), 146, 100, 30, 38) + nest(A.item('hanky', 0), 180, 102, 30, 34) +
@@ -547,6 +589,11 @@
       '<rect x="216" y="98" width="40" height="20" rx="6" fill="#7B4BD6"/><text x="236" y="113" font-size="12" font-weight="900" text-anchor="middle" fill="#fff">うら</text>' +
       '<text x="282" y="114" font-size="14" font-weight="900" text-anchor="middle" fill="#1F7A45">+20%</text>' +
       nest(A.item('parka', 0, false), 96, 84, 62, 54) + nest(A.item('parka', 0, true), 150, 84, 62, 54) + '<text x="160" y="146" font-size="11" font-weight="800" text-anchor="middle" fill="#34425E">パーカーも 同じ</text>';
+    else if (i === 5) o += '<circle cx="160" cy="26" r="17" fill="#FFD54A" stroke="#F2994A" stroke-width="2.500"/><g stroke="#F2994A" stroke-width="3" stroke-linecap="round"><path d="M132 44 L112 62 M150 50 L144 70 M188 44 L208 62 M170 50 L176 70"/></g>' + rod(52) +
+      '<g opacity=".55">' + nest(A.item('teeD', 1, false), 30, 50, 84, 70) + '</g>' + nest(A.item('teeD', 1, true), 206, 50, 84, 70) +
+      '<rect x="26" y="124" width="92" height="20" rx="6" fill="#B23A00"/><text x="72" y="139" font-size="12" font-weight="900" text-anchor="middle" fill="#fff">おもて：色あせ…</text>' +
+      '<rect x="196" y="124" width="104" height="20" rx="6" fill="#1F7A45"/><text x="248" y="139" font-size="12" font-weight="900" text-anchor="middle" fill="#fff">うら：だいじょうぶ</text>' +
+      '<path d="M130 92 H186" stroke="#18213A" stroke-width="4" stroke-linecap="round"/><path d="M176 82 L190 92 L176 102" fill="none" stroke="#18213A" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>';
     else o += '<rect width="320" height="150" fill="#9FB4D6"/>' + rod(24) + nest(A.icon('rain'), 20, 34, 70, 70) + nest(A.item('towel', 1), 120, 22, 100, 60) + nest(A.PIN, 132, 10, 14, 23) + nest(A.PIN, 196, 10, 14, 23) + nest(A.icon('wind2'), 236, 40, 64, 64) + '<image href="img/kyuppo.svg" x="20" y="92" width="52" height="52"/><text x="80" y="128" font-size="15" font-weight="900" fill="#18213A">にゃっ！ 雨だよ</text>';
     return o + '</svg>';
   }
@@ -580,7 +627,7 @@
   $('btn-fc-back').addEventListener('click', function () { show(mode === 'daily' ? 'title' : 'select'); });
   $('btn-go').addEventListener('click', function () { startDay(day, false); });
   document.addEventListener('keydown', function (e) {
-    if (e.key === 'Escape') { if (!$('snd-modal').hidden) $('snd-modal').hidden = true; else if (!$('tut').hidden) closeTutorial(false); else if (quitOpen) closeQuit(); else if (cur === 'play') openQuit(); return; }
+    if (e.key === 'Escape') { if (!$('tips-modal').hidden) $('tips-modal').hidden = true; else if (!$('snd-modal').hidden) $('snd-modal').hidden = true; else if (!$('tut').hidden) closeTutorial(false); else if (quitOpen) closeQuit(); else if (cur === 'play') openQuit(); return; }
     if ((e.key === ' ' || e.code === 'Space') && cur === 'play' && !quitOpen && $('tut').hidden && $('snd-modal').hidden && sim) {
       e.preventDefault();
       if (sim.phase === 'morning') pressRun(); else toggleSpeed();
@@ -597,7 +644,7 @@
   function tutorialFromKit() {
     if (cur !== 'title' && cur !== 'play') show('title');
     openTutorial(null);
-    kyuSay('まずは 遊び方だよ。5つだけ！', { pos: 'top' });
+    kyuSay('まずは 遊び方だよ。6つだけ！', { pos: 'top' });
   }
   K.onTutorial = tutorialFromKit;
   if (/[?&]tutorial=1(&|$)/.test(location.search)) {
@@ -610,6 +657,7 @@
     startDay: function (n, keep) { startDay(n === 'daily' ? S.dailyDef() : typeof n === 'number' ? S.STAGES[n - 1] : n, keep); },
     forecast: function (n) { openForecast(n === 'daily' ? S.dailyDef() : S.STAGES[n - 1]); },
     speed: function (v) { if (v) speed = v; return speed; },
+    lastTip: function () { return lastTip; }, tipsSeen: tipsSeen, openTips: openTips,
     rainAlert: rainAlert, takeAll: takeAll, settings: function () { return settings; },
     fast: function (sec) { sim.run(sec); render(true); },   // 画面を 待たずに ゲームの 時間を 進める
     render: function () { render(true); }, unlocked: unlocked, save: save, slotXY: function (id, row, c) { var p = slotXY(sim.items[id], row, c), r = $('scene').getBoundingClientRect(); return [r.left + p[0], r.top + p[1]]; }

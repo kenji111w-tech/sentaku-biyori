@@ -280,6 +280,8 @@
     rainEnd: function (t) { [784, 988, 1319].forEach(function (f, i) { voice(sfxBus, 'sine', f, t + i * 0.09, 0.12, 0.22, { release: 0.2 }); }); },
     gust: function (t) { noise(sfxBus, t, 0.9, 0.42, { f: 500, fTo: 2400, type: 'bandpass', q: 1.5, attack: 0.35 }); },
     wet: function (t) { voice(sfxBus, 'sine', 900, t, 0.07, 0.24, { to: 300 }); voice(sfxBus, 'sine', 700, t + 0.08, 0.07, 0.18, { to: 240 }); },
+    fadeSoon: function (t) { voice(sfxBus, 'triangle', 740, t, 0.09, 0.3); voice(sfxBus, 'triangle', 622, t + 0.11, 0.12, 0.3); },
+    faded: function (t) { voice(sfxBus, 'triangle', 523, t, 0.1, 0.3, { to: 440 }); voice(sfxBus, 'triangle', 392, t + 0.12, 0.2, 0.3, { to: 330 }); },
     start: function (t) { [523, 659, 784, 1047].forEach(function (f, i) { voice(sfxBus, 'triangle', f, t + i * 0.06, 0.09, 0.34); }); },
     speedUp: function (t) { voice(sfxBus, 'triangle', 660, t, 0.05, 0.3); voice(sfxBus, 'triangle', 990, t + 0.06, 0.07, 0.3); },
     speedDown: function (t) { voice(sfxBus, 'triangle', 990, t, 0.05, 0.3); voice(sfxBus, 'triangle', 660, t + 0.06, 0.07, 0.3); },

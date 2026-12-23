@@ -8,10 +8,12 @@
     tee: [['#FFFFFF', '#4A90D9'], ['#FFE9A6', '#F2994A'], ['#D8F3DC', '#3E9F65']],
     parka: [['#F2994A', '#FFD9B0'], ['#7C8FE0', '#D5DCFF']],
     jeans: [['#3F6FB5', '#A9C3EA'], ['#2F5590', '#9DB6DC']],
-    towel: [['#FFFFFF', '#F28BA0'], ['#FFFFFF', '#5BB7E8']]
+    towel: [['#FFFFFF', '#F28BA0'], ['#FFFFFF', '#5BB7E8']],
+    teeD: [['#27408F', '#8FA3DC']],     // こいあお（うらは うすい あお）
+    parkaD: [['#2B2B33', '#8A8A96']]    // くろ（うらは はいいろ）
   };
   /* たて・よこ（マスの 大きさを 40 とした 絵の 大きさ） */
-  var SIZE = { sock: [40, 50], hanky: [40, 44], tee: [80, 66], parka: [80, 70], jeans: [120, 78], towel: [120, 72] };
+  var SIZE = { sock: [40, 50], hanky: [40, 44], tee: [80, 66], parka: [80, 70], jeans: [120, 78], towel: [120, 72], teeD: [80, 66], parkaD: [80, 70] };
   function clip(x) { return '<rect x="' + (x - 3) + '" y="0" width="6" height="11" rx="2" fill="#F5C21B" stroke="' + INK + '" stroke-width="1.4"/>'; }
   function svg(type, n, flipped) {
     var c = COL[type][(n || 0) % COL[type].length], a = c[0], b = c[1], S = SIZE[type], g = '';
@@ -26,7 +28,13 @@
       g = '<path d="M26 6 Q40 16 54 6 L76 16 L69 32 L60 28 V62 H20 V28 L11 32 L4 16Z" fill="' + a + '"' + st + '/>' +
           '<path d="M26 6 Q40 16 54 6" fill="none" stroke="' + b + '" stroke-width="3"/>' +
           '<circle cx="40" cy="38" r="8" fill="' + b + '" opacity=".85"/>' + clip(24) + clip(56);
-    } else if (type === 'parka') {
+    } else if (type === 'teeD') {
+      var tb = flipped ? b : a;
+      g = '<path d="M26 6 Q40 16 54 6 L76 16 L69 32 L60 28 V62 H20 V28 L11 32 L4 16Z" fill="' + tb + '"' + st + '/>' +
+          (flipped ? '<path d="M26 6 Q40 16 54 6" fill="none" stroke="#fff" stroke-width="2"/><path d="M22 30 V60 M58 30 V60 M22 58 H58" stroke="' + INK + '" stroke-width="1.3" stroke-dasharray="3 3" opacity=".65"/><rect x="35" y="14" width="10" height="7" rx="1.500" fill="#fff" stroke="' + INK + '" stroke-width="1.200"/>'
+                   : '<path d="M26 6 Q40 16 54 6" fill="none" stroke="#fff" stroke-width="3"/><path d="M40 30 L43 37 L50 38 L45 43 L46 50 L40 46.500 L34 50 L35 43 L30 38 L37 37Z" fill="#FFD54A"/>') +
+          clip(24) + clip(56);
+    } else if (type === 'parka' || type === 'parkaD') {
       var body = flipped ? b : a, deco = flipped ? a : b;
       g = '<path d="M28 8 Q40 0 52 8 L76 20 L71 50 L61 48 V66 H19 V48 L9 50 L4 20Z" fill="' + body + '"' + st + '/>' +
           '<path d="M28 8 Q40 24 52 8" fill="' + deco + '"' + st + '/>' +
